@@ -516,6 +516,12 @@
           <button class="px-btn" id="stCrt">CRT</button>
           <button class="px-btn" id="stWid">Виджеты</button>
         </div>
+        <h3>Шрифт текста</h3>
+        <div class="mixer-row">
+          <button class="px-btn" id="stFontClean">Обычный (читаемый)</button>
+          <button class="px-btn" id="stFontPixel">Пиксельный</button>
+          <button class="px-btn" id="stFontMono">Моно (CMD)</button>
+        </div>
         <h3>Иконки и окна</h3>
         <div class="mixer-row">
           <button class="px-btn" id="stSz">Размер иконок: ${OS.state.iconSize}</button>
@@ -538,6 +544,9 @@
       body.querySelector("#stGar").onclick = () => { OS.state.showGarland = !OS.state.showGarland; OS.save(); OS.applyPreferences(); };
       body.querySelector("#stCrt").onclick = () => { OS.state.showCRT = !OS.state.showCRT; OS.save(); OS.applyPreferences(); };
       body.querySelector("#stWid").onclick = () => { OS.state.showWidgets = !OS.state.showWidgets; OS.save(); OS.applyPreferences(); };
+      body.querySelector("#stFontClean").onclick = () => { OS.state.fontMode = "clean"; OS.save(); OS.applyPreferences(); OS.toast("Шрифт: Обычный (читаемый)"); };
+      body.querySelector("#stFontPixel").onclick = () => { OS.state.fontMode = "pixel"; OS.save(); OS.applyPreferences(); OS.toast("Шрифт: Пиксельный"); };
+      body.querySelector("#stFontMono").onclick = () => { OS.state.fontMode = "mono"; OS.save(); OS.applyPreferences(); OS.toast("Шрифт: Моно (CMD)"); };
       body.querySelector("#stSz").onclick = (e) => { OS.state.iconSize = OS.state.iconSize === "sm" ? "md" : OS.state.iconSize === "md" ? "lg" : "sm"; e.target.textContent = "Размер иконок: " + OS.state.iconSize; OS.save(); OS.applyPreferences(); };
       body.querySelector("#stTile").onclick = OS.tileWindows;
       body.querySelector("#stCasc").onclick = OS.cascadeWindows;

@@ -7,6 +7,7 @@
 
   const defaultOS = {
     theme: "twilight",
+    fontMode: "clean",
     scene: "village",
     iconSize: "md", // sm | md | lg
     iconFilter: "all",
@@ -609,6 +610,7 @@
   /* ---- Theme & Visual Application ---- */
   function applyOSPreferences() {
     document.body.dataset.theme = osState.theme;
+    document.body.dataset.font = osState.fontMode || "clean";
     document.body.classList.toggle("reduce-motion", !!osState.reduceMotion);
     document.body.classList.toggle("taskbar-top", osState.taskbarPos === "top");
     const gar = document.getElementById("osGarland");

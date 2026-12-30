@@ -35,6 +35,8 @@
 body[data-theme="berry"] { --bg-panel: #261221; --bg-elev: #3b1c32; --line-soft: #663053; --accent: #ffd082; --accent-red: #e84a6f; }
 body[data-theme="pine"]  { --bg-panel: #10241d; --bg-elev: #1a3b2f; --line-soft: #2e6650; --accent: #ffe07d; --accent-red: #d95757; }
 body[data-theme="ice"]   { --bg-panel: #0f1e36; --bg-elev: #1a3357; --line-soft: #38649c; --accent: #8ee6ff; --accent-red: #e0657e; }
+body[data-font="pixel"]  { --font-ui: "Pixelify Sans", "Segoe UI", sans-serif; }
+body[data-font="mono"]   { --font-ui: "Cascadia Mono", "Consolas", "Courier New", monospace; }
 
 * { box-sizing: border-box; border-radius: 0 !important; }
 html, body {
