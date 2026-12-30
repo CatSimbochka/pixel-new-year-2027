@@ -21,6 +21,10 @@
     desc: "Пиксельная змейка с очередью поворотов и таблицей рекордов!", w: 560, h: 430,
     render(body) {
       const { cv, ctx, stat, restart } = mkCanvas(body, 480, 320, `Счёт: 0 | Рекорд: ${getBest("snake")}`);
+      const pad = document.createElement("div");
+      pad.className = "mixer-row"; pad.style.cssText = "justify-content:center;padding:4px 8px 8px";
+      pad.innerHTML = `<button type="button" class="px-btn" data-sd="l">◀</button><button type="button" class="px-btn" data-sd="u">▲</button><button type="button" class="px-btn" data-sd="d">▼</button><button type="button" class="px-btn" data-sd="r">▶</button>`;
+      body.appendChild(pad);
       const sz = 20, cols = 24, rows = 16;
       let snake, dir, nextDir, food, score, dead, acc = 0, last = performance.now(), raf;
       const placeFood = () => {
@@ -28,6 +32,13 @@
         while (snake.some(s => s.x === food.x && s.y === food.y));
       };
       const reset = () => { snake = [{ x: 10, y: 8 }, { x: 9, y: 8 }]; dir = nextDir = { x: 1, y: 0 }; score = 0; dead = false; placeFood(); stat.textContent = `Счёт: 0 | Рекорд: ${getBest("snake")}`; };
+      pad.querySelectorAll("[data-sd]").forEach(b => b.onclick = () => {
+        const sd = b.dataset.sd;
+        if (sd === "u" && dir.y === 0) nextDir = { x: 0, y: -1 };
+        else if (sd === "d" && dir.y === 0) nextDir = { x: 0, y: 1 };
+        else if (sd === "l" && dir.x === 0) nextDir = { x: -1, y: 0 };
+        else if (sd === "r" && dir.x === 0) nextDir = { x: 1, y: 0 };
+      });
       const kd = (e) => {
         if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
         const k = e.key;

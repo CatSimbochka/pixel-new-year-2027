@@ -102,11 +102,25 @@
         gifts = [{ x: 110, y: 186, ok: true }, { x: 270, y: 146, ok: true }, { x: 430, y: 106, ok: true }, { x: 185, y: 86, ok: true }, { x: 490, y: 246, ok: true }, { x: 330, y: 246, ok: true }];
       };
       body.innerHTML = `<div class="app-toolbar"><span id="pfSt" class="game-stat">Подарков: 0 / 6</span><button class="px-btn" id="pfR">Заново</button></div>
-        <div class="center-box"><canvas id="pfCv" width="560" height="300" class="game-canvas-sm"></canvas></div>`;
+        <div class="center-box"><canvas id="pfCv" width="560" height="300" class="game-canvas-sm"></canvas></div>
+        <div class="mixer-row" style="justify-content:center;padding:4px 8px 8px">
+          <button type="button" class="px-btn" id="pfL">◀ Влево</button>
+          <button type="button" class="px-btn accent" id="pfJ">▲ Прыжок</button>
+          <button type="button" class="px-btn" id="pfRt">Вправо ▶</button>
+        </div>`;
       const cv = body.querySelector("#pfCv"), ctx = cv.getContext("2d");
       const kd = (e) => { keys[e.key] = true; if (["ArrowUp","ArrowLeft","ArrowRight"," "].includes(e.key) && e.target.tagName !== "INPUT") e.preventDefault(); if ((e.key === " " || e.key === "ArrowUp") && onG) { vy = -10.5; onG = false; A.sfx.tick(); } };
       const ku = (e) => { keys[e.key] = false; };
       window.addEventListener("keydown", kd); window.addEventListener("keyup", ku);
+      const bindHold = (sel, k) => {
+        const el = body.querySelector(sel);
+        const on = (e) => { e.preventDefault(); keys[k] = true; };
+        const off = () => { keys[k] = false; };
+        el.addEventListener("mousedown", on); el.addEventListener("touchstart", on, { passive: false });
+        el.addEventListener("mouseup", off); el.addEventListener("mouseleave", off); el.addEventListener("touchend", off);
+      };
+      bindHold("#pfL", "ArrowLeft"); bindHold("#pfRt", "ArrowRight");
+      body.querySelector("#pfJ").addEventListener("pointerdown", (e) => { e.preventDefault(); if (onG) { vy = -10.5; onG = false; A.sfx.tick(); } });
       body.querySelector("#pfR").onclick = reset; reset();
       const loop = () => {
         vx = (keys.ArrowRight || keys.d ? 3.8 : 0) - (keys.ArrowLeft || keys.a ? 3.8 : 0);
@@ -150,7 +164,9 @@
         const len = Number(body.querySelector("#pgLen").value);
         body.querySelector("#pgLenV").textContent = len;
         const buf = new Uint32Array(len);
-        (window.crypto || window.msCrypto).getRandomValues(buf);
+        const c = window.crypto || window.msCrypto;
+        if (c && c.getRandomValues) c.getRandomValues(buf);
+        else for (let i = 0; i < len; i++) buf[i] = Math.floor(Math.random() * 0xffffffff);
         body.querySelector("#pgOut").textContent = Array.from(buf, x => chars[x % chars.length]).join("");
       };
       body.querySelector("#pgLen").oninput = gen;

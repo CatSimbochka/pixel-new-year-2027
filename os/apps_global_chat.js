@@ -15,16 +15,24 @@
   let mqttClient = null;
   let mqttPromise = null;
 
+  const MQTT_CDNS = [
+    "https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js",
+    "https://unpkg.com/mqtt/dist/mqtt.min.js"
+  ];
   function loadMqttScript() {
     if (mqttLoaded && window.mqtt) return Promise.resolve(true);
     if (mqttPromise) return mqttPromise;
     mqttPromise = new Promise((resolve) => {
-      const s = document.createElement("script");
-      s.src = "https://unpkg.com/mqtt/dist/mqtt.min.js";
-      s.async = true;
-      s.onload = () => { mqttLoaded = true; resolve(!!window.mqtt); };
-      s.onerror = () => resolve(false);
-      document.head.appendChild(s);
+      const tryIdx = (i) => {
+        if (i >= MQTT_CDNS.length) { resolve(false); return; }
+        const s = document.createElement("script");
+        s.src = MQTT_CDNS[i];
+        s.async = true;
+        s.onload = () => { if (window.mqtt) { mqttLoaded = true; resolve(true); } else tryIdx(i + 1); };
+        s.onerror = () => tryIdx(i + 1);
+        document.head.appendChild(s);
+      };
+      tryIdx(0);
     });
     return mqttPromise;
   }
@@ -156,12 +164,12 @@
         }
         try {
           mqttClient = window.mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
+            protocolVersion: 4,
             connectTimeout: 5000,
             reconnectPeriod: 6000
           });
           mqttClient.on("connect", () => {
-            setStatus("● Онлайн", "fg-a");
-            mqttClient.subscribe(TOPIC);
+            mqttClient.subscribe(TOPIC, { qos: 0 }, () => setStatus("● Онлайн", "fg-a"));
           });
           mqttClient.on("message", (topic, payload) => {
             if (topic !== TOPIC) return;

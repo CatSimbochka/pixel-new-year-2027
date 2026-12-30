@@ -409,17 +409,30 @@
     return tc;
   }
 
+  const MQTT_CDNS = [
+    "https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js",
+    "https://unpkg.com/mqtt/dist/mqtt.min.js"
+  ];
+  const MQTT_BROKERS = [
+    { name: "EMQX",      url: "wss://broker.emqx.io:8084/mqtt" },
+    { name: "HiveMQ",    url: "wss://broker.hivemq.com:8884/mqtt" },
+    { name: "Mosquitto", url: "wss://test.mosquitto.org:8881/mqtt" }
+  ];
   let mqttPromise = null;
   function loadMqtt() {
     if (window.mqtt) return Promise.resolve(true);
     if (mqttPromise) return mqttPromise;
     mqttPromise = new Promise((resolve) => {
-      const s = document.createElement("script");
-      s.src = "https://unpkg.com/mqtt/dist/mqtt.min.js";
-      s.async = true;
-      s.onload = () => resolve(!!window.mqtt);
-      s.onerror = () => resolve(false);
-      document.head.appendChild(s);
+      const tryIdx = (i) => {
+        if (i >= MQTT_CDNS.length) { resolve(false); return; }
+        const s = document.createElement("script");
+        s.src = MQTT_CDNS[i];
+        s.async = true;
+        s.onload = () => window.mqtt ? resolve(true) : tryIdx(i + 1);
+        s.onerror = () => tryIdx(i + 1);
+        document.head.appendChild(s);
+      };
+      tryIdx(0);
     });
     return mqttPromise;
   }
@@ -477,29 +490,32 @@
       ];
 
       body.innerHTML = `
-        <div id="pwRoot" style="display:flex;flex-direction:column;width:100%;height:100%;background:#0a1024">
-          <div class="app-toolbar" style="justify-content:space-between;gap:5px;padding:5px 8px">
-            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+        <div id="pwRoot" class="pw-root" style="display:flex;flex-direction:column;width:100%;height:100%;background:#0a1024">
+          <div class="app-toolbar pw-bar" style="justify-content:space-between;gap:5px;padding:5px 8px">
+            <div class="pw-controls" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
               <input id="pwNick" class="px-input" style="max-width:106px" maxlength="16" placeholder="Ник" value="${OS.esc(myNick)}" />
               <select id="pwHat" class="px-select" style="max-width:100px" title="10 скинов">${SKINS.map(s => `<option value="${s.id}" ${s.id === myHat ? "selected" : ""}>${s.label}</option>`).join("")}</select>
-              <input id="pwColorPick" type="color" value="${myCol}" title="Палитра HEX" style="width:26px;height:26px;border:2px solid #070a17;padding:0;background:none;cursor:pointer" />
+              <input id="pwColorPick" type="color" value="${myCol}" title="Палитра HEX" style="width:26px;height:26px;border:2px solid #070a17;padding:0;background:none;cursor:pointer;flex-shrink:0" />
               <input id="pwHex" class="px-input" value="${myCol}" maxlength="7" style="max-width:74px;font-family:var(--font-mono);font-size:12px" title="HEX цвет" />
-              <div id="pwCols" style="display:flex;gap:2px">${PRESET_COLORS.map(c => `<button type="button" data-c="${c}" title="${c}" style="width:14px;height:14px;background:${c};border:1px solid ${c === myCol ? "#fff" : "#070a17"};cursor:pointer;padding:0"></button>`).join("")}</div>
+              <div id="pwCols" style="display:flex;gap:2px;flex-shrink:0">${PRESET_COLORS.map(c => `<button type="button" data-c="${c}" title="${c}" style="width:14px;height:14px;background:${c};border:1px solid ${c === myCol ? "#fff" : "#070a17"};cursor:pointer;padding:0"></button>`).join("")}</div>
             </div>
-            <span id="pwStatus" class="fg-e" style="font-size:11px;white-space:nowrap">● Онлайн: 1</span>
+            <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+              <span id="pwStatus" class="fg-e" style="font-size:11px;white-space:nowrap">● Подкл...</span>
+              <button type="button" class="px-btn-sm" id="pwReconn" title="Переподключить онлайн">↻</button>
+            </div>
           </div>
 
-          <div class="mixer-row" style="padding:3px 8px;background:#111830;border-bottom:2px solid var(--shadow-px);align-items:center">
+          <div class="mixer-row pw-bar pw-districts" style="padding:3px 8px;background:#111830;border-bottom:2px solid var(--shadow-px);align-items:center">
             ${DISTRICTS.map(d => `<button type="button" class="px-btn-sm pw-tp" data-x="${d.x}" data-y="${d.y}">${d.label}</button>`).join("")}
             <button type="button" class="px-btn-sm" id="pwTurboBtn" title="Бег 2× (или Shift)">⚡ 2×</button>
             <button type="button" class="px-btn-sm" id="pwMapBtn" style="background:var(--accent);color:#0d1328;font-weight:700" title="Карта 1:1 (клавиша M)">🗺 Карта</button>
             <button type="button" class="px-btn-sm" id="pwFsBtn" style="background:#314b80;color:#fff;font-weight:700" title="Полный экран игры (клавиша F)">⛶ Экран</button>
-            <span id="pwCoords" style="margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--txt-dim)">X:${myX} Y:${myY}</span>
+            <span id="pwCoords" class="pw-coords" style="margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--txt-dim)">X:${myX} Y:${myY}</span>
           </div>
 
-          <div style="position:relative;flex:1;background:#0a1024;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:220px">
+          <div class="pw-stage" style="position:relative;flex:1;background:#0a1024;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:200px">
             <canvas id="pwCanvas" width="${VIEW_W}" height="${VIEW_H}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer;touch-action:none"></canvas>
-            <canvas id="pwMini" width="150" height="100" title="Карта 1:1 — кликни, чтобы открыть!" style="position:absolute;right:8px;top:8px;border:2px solid var(--accent);background:#182a45;cursor:pointer;image-rendering:pixelated;box-shadow:3px 3px 0 #070a17"></canvas>
+            <canvas id="pwMini" class="pw-mini" width="150" height="100" title="Карта 1:1 — кликни, чтобы открыть!" style="position:absolute;right:8px;top:8px;border:2px solid var(--accent);background:#182a45;cursor:pointer;image-rendering:pixelated;box-shadow:3px 3px 0 #070a17"></canvas>
 
             <div id="pwMapOverlay" class="hidden" style="position:absolute;inset:0;background:rgba(6,10,24,0.94);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px">
               <div style="display:flex;align-items:center;gap:8px;width:100%;max-width:600px;margin-bottom:6px">
@@ -509,22 +525,22 @@
               <canvas id="pwBigMap" width="600" height="400" style="width:100%;max-width:600px;height:auto;border:3px solid var(--accent);background:#182a45;cursor:crosshair;image-rendering:pixelated"></canvas>
             </div>
 
-            <div id="pwPad" style="position:absolute;left:8px;bottom:8px;display:grid;grid-template-columns:repeat(3,30px);gap:3px;opacity:0.78">
+            <div id="pwPad" class="pw-pad" style="position:absolute;left:8px;bottom:8px;display:grid;grid-template-columns:repeat(3,34px);gap:3px;opacity:0.82">
               <span></span><button type="button" class="px-btn-sm" data-d="up">▲</button><span></span>
               <button type="button" class="px-btn-sm" data-d="left">◀</button><button type="button" class="px-btn-sm" data-d="down">▼</button><button type="button" class="px-btn-sm" data-d="right">▶</button>
             </div>
           </div>
 
-          <div class="mixer-row" style="padding:3px 8px;background:var(--bg-elev);border-top:2px solid var(--shadow-px);align-items:center">
+          <div class="mixer-row pw-bar pw-em-bar" style="padding:3px 8px;background:var(--bg-elev);border-top:2px solid var(--shadow-px);align-items:center">
             ${["👋","🎉","❤️","❄️","🔥","🍊","🎄","⭐","🎆","⛸"].map(em => `<button type="button" class="px-btn-sm pw-em">${em}</button>`).join("")}
             <span id="pwZone" style="margin-left:auto;font-size:11px;color:var(--accent)"></span>
           </div>
 
-          <div id="pwChatLog" style="max-height:64px;overflow-y:auto;padding:4px 8px;background:#0d1328;border-top:2px solid var(--shadow-px);font-size:12px;line-height:1.35"></div>
+          <div id="pwChatLog" class="pw-chatlog" style="max-height:64px;overflow-y:auto;padding:4px 8px;background:#0d1328;border-top:2px solid var(--shadow-px);font-size:12px;line-height:1.35"></div>
 
-          <div class="app-form-row" style="background:var(--bg-elev)">
-            <input id="pwInput" class="px-input" placeholder="Сказать всем (сохраняется в истории)..." maxlength="120" />
-            <button type="button" class="px-btn accent" id="pwSend">Сказать ►</button>
+          <div class="app-form-row pw-input-row" style="background:var(--bg-elev);padding:5px 8px">
+            <input id="pwInput" class="px-input" placeholder="Сказать всем..." maxlength="120" />
+            <button type="button" class="px-btn accent" id="pwSend">►</button>
           </div>
         </div>
       `;
@@ -596,13 +612,16 @@
         };
       });
 
-      // Transport
+      // Transport: BroadcastChannel + Multi-Broker MQTT 3.1.1 failover + instant hello handshake!
       const bc = ("BroadcastChannel" in window) ? new BroadcastChannel("pixel_ny_pixel_world_v1") : null;
-      let client = null, onlineMode = "локально";
-      function updateStatus() { statusEl.textContent = `● ${onlineMode} • Онлайн: ${1 + peers.size}`; }
+      let client = null, onlineMode = "локально", brokerIdx = 0;
+      function updateStatus() {
+        statusEl.textContent = `● ${onlineMode} • ${1 + peers.size}`;
+        statusEl.className = onlineMode.startsWith("онлайн") ? "fg-a" : "fg-e";
+      }
       function publish(payload) {
         if (bc) { try { bc.postMessage(payload); } catch {} }
-        if (client && client.connected) { try { client.publish(TOPIC, JSON.stringify(payload)); } catch {} }
+        if (client && client.connected) { try { client.publish(TOPIC, JSON.stringify(payload), { qos: 0, retain: false }); } catch {} }
       }
       function sendState(extra = {}) {
         publish({ t: "state", id: myId, nick: myNick, col: myCol, hat: myHat, x: Math.round(myX), y: Math.round(myY), facing: myFacing, ...extra });
@@ -618,6 +637,8 @@
         if (!data || !data.id || data.id === myId) return;
         const now = Date.now();
         if (data.t === "bye") { peers.delete(data.id); updateStatus(); return; }
+        // Instant discovery reply when a new player joins!
+        if (data.t === "hello") sendState();
         let p = peers.get(data.id);
         if (!p) {
           p = { id: data.id, nick: data.nick || "Игрок", col: normHex(data.col), hat: data.hat || "santa", x: data.x || 960, y: data.y || 745, tx: data.x || 960, ty: data.y || 745, facing: 1, msg: "", msgUntil: 0, emote: "", emoteUntil: 0, seen: now };
@@ -635,19 +656,66 @@
         updateStatus();
       }
       if (bc) bc.onmessage = (e) => handleMsg(e.data);
-      loadMqtt().then((ok) => {
-        if (!alive || !ok || !window.mqtt) { updateStatus(); return; }
-        try {
-          client = window.mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
-            clientId: "pw27_" + myId + "_" + Math.floor(Math.random() * 9999),
-            clean: true, reconnectPeriod: 4000
-          });
-          client.on("connect", () => { if (!alive) return; onlineMode = "онлайн"; client.subscribe(TOPIC); sendState(); updateStatus(); });
-          client.on("message", (_, buf) => { if (!alive) return; try { handleMsg(JSON.parse(buf.toString())); } catch {} });
-          client.on("error", () => { onlineMode = "локально"; updateStatus(); });
-          client.on("offline", () => { onlineMode = "офлайн"; updateStatus(); });
-        } catch { onlineMode = "локально"; updateStatus(); }
-      });
+      function connectMqtt(startIdx = 0) {
+        if (client) { try { client.end(true); } catch {} client = null; }
+        brokerIdx = startIdx;
+        onlineMode = "подкл...";
+        updateStatus();
+        loadMqtt().then((ok) => {
+          if (!alive) return;
+          if (!ok || !window.mqtt) { onlineMode = "локально"; updateStatus(); return; }
+          const br = MQTT_BROKERS[brokerIdx % MQTT_BROKERS.length];
+          let opened = false;
+          let fallbackTimer = setTimeout(() => {
+            if (!opened && alive && brokerIdx + 1 < MQTT_BROKERS.length) {
+              connectMqtt(brokerIdx + 1);
+            }
+          }, 4500);
+          try {
+            const c = window.mqtt.connect(br.url, {
+              clientId: "pw27_" + myId + "_" + Math.floor(Math.random() * 9999),
+              clean: true,
+              protocolVersion: 4,
+              keepalive: 30,
+              connectTimeout: 4500,
+              reconnectPeriod: 5000
+            });
+            client = c;
+            c.on("connect", () => {
+              if (!alive || client !== c) return;
+              opened = true; clearTimeout(fallbackTimer);
+              c.subscribe(TOPIC, { qos: 0 }, () => {
+                if (!alive || client !== c) return;
+                onlineMode = `онлайн (${br.name})`;
+                updateStatus();
+                sendState({ t: "hello" });
+                setTimeout(() => alive && sendState(), 350);
+              });
+            });
+            c.on("message", (_, buf) => {
+              if (!alive || client !== c) return;
+              try { handleMsg(JSON.parse(buf.toString())); } catch {}
+            });
+            c.on("error", () => {
+              if (!alive || client !== c) return;
+              if (!opened && brokerIdx + 1 < MQTT_BROKERS.length) {
+                clearTimeout(fallbackTimer);
+                connectMqtt(brokerIdx + 1);
+              } else {
+                onlineMode = "локально";
+                updateStatus();
+              }
+            });
+            c.on("offline", () => { if (alive && client === c) { onlineMode = "офлайн"; updateStatus(); } });
+          } catch {
+            clearTimeout(fallbackTimer);
+            onlineMode = "локально";
+            updateStatus();
+          }
+        });
+      }
+      connectMqtt(0);
+      body.querySelector("#pwReconn").onclick = () => { connectMqtt(0); OS.toast("Пиксель-Мир", "Переподключение к онлайн-серверу..."); };
 
       function teleportSafe(x, y) {
         const pt = findSafePoint(x, y);

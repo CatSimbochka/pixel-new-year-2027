@@ -47,8 +47,15 @@
       };
       const reset = () => { board = Array.from({ length: ROWS }, () => Array(COLS).fill(0)); score = 0; lines = 0; over = false; spawn(); };
 
-      body.innerHTML = `<div class="app-toolbar"><span id="ttSt" class="game-stat">0 | Рекорд: ${getBest("tetris")}</span><button class="px-btn" id="ttRot">↻</button><button class="px-btn" id="ttDrop">⤓</button><button class="px-btn" id="ttR">Заново</button></div>
-        <div class="center-box"><canvas id="ttCv" width="${COLS * SZ}" height="${ROWS * SZ}" class="game-canvas-sm"></canvas></div>`;
+      body.innerHTML = `<div class="app-toolbar"><span id="ttSt" class="game-stat">0 | Рекорд: ${getBest("tetris")}</span><button class="px-btn" id="ttR">Заново</button></div>
+        <div class="center-box"><canvas id="ttCv" width="${COLS * SZ}" height="${ROWS * SZ}" class="game-canvas-sm"></canvas></div>
+        <div class="mixer-row" style="justify-content:center;padding:4px 8px 8px">
+          <button type="button" class="px-btn" id="ttL">◀</button>
+          <button type="button" class="px-btn" id="ttD">▼</button>
+          <button type="button" class="px-btn" id="ttRt">▶</button>
+          <button type="button" class="px-btn" id="ttRot">↻</button>
+          <button type="button" class="px-btn accent" id="ttDrop">⤓</button>
+        </div>`;
       const cv = body.querySelector("#ttCv"), ctx = cv.getContext("2d");
 
       const kd = (e) => {
@@ -61,6 +68,9 @@
         else if (e.key === " ") { while (!hit(cx, cy + 1, cur)) cy++; lock(); }
       };
       window.addEventListener("keydown", kd);
+      body.querySelector("#ttL").onclick = () => { if (!over && !hit(cx - 1, cy, cur)) cx--; };
+      body.querySelector("#ttRt").onclick = () => { if (!over && !hit(cx + 1, cy, cur)) cx++; };
+      body.querySelector("#ttD").onclick = () => { if (!over) { if (!hit(cx, cy + 1, cur)) cy++; else lock(); } };
       body.querySelector("#ttRot").onclick = () => { if (!over) rotate(); };
       body.querySelector("#ttDrop").onclick = () => { if (!over) { while (!hit(cx, cy + 1, cur)) cy++; lock(); } };
       body.querySelector("#ttR").onclick = reset;

@@ -243,7 +243,7 @@ body.taskbar-top .os-window.maximized { top: 46px !important; }
 .px-input:focus, .px-textarea:focus { border-color: var(--accent); }
 .px-textarea { width: 100%; flex: 1; min-height: 220px; resize: none; }
 .px-label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--txt-dim); }
-.game-canvas-sm { image-rendering: pixelated; border: 3px solid #070a17; box-shadow: 0 0 0 2px var(--line-soft); max-width: 100%; height: auto; }
+.game-canvas-sm { image-rendering: pixelated; border: 3px solid #070a17; box-shadow: 0 0 0 2px var(--line-soft); max-width: 100%; height: auto; touch-action: none; }
 .game-stat { font-size: 14px; color: var(--accent); font-weight: 700; flex: 1; }
 .pixel-counter { font-family: var(--font-px); font-size: 20px; color: var(--accent); text-shadow: 2px 2px 0 #070a17; }
 
@@ -649,6 +649,19 @@ body.taskbar-top .start-menu { top: 52px; bottom: auto; }
   }
   .os-toast { min-width: 0; max-width: none; }
   .os-switcher { max-width: 92vw; }
+
+  /* Crisp Mobile Layout for Pixel World */
+  .pw-bar { flex-wrap: nowrap !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .pw-bar::-webkit-scrollbar { display: none; }
+  .pw-controls { flex-wrap: nowrap !important; }
+  .pw-bar .px-input, .pw-bar .px-select, .pw-bar .px-btn-sm { flex: 0 0 auto; }
+  .pw-coords { display: none; }
+  .pw-stage { min-height: 240px !important; }
+  .pw-mini { width: 92px !important; height: 61px !important; right: 6px !important; top: 6px !important; }
+  .pw-pad { grid-template-columns: repeat(3, 38px) !important; gap: 4px !important; left: 6px !important; bottom: 6px !important; }
+  .pw-pad .px-btn-sm { height: 36px; font-size: 16px; }
+  .pw-chatlog { max-height: 48px !important; font-size: 11px !important; }
+  .pw-input-row { flex-wrap: nowrap !important; }
 }
 
 @media (max-width: 420px) {
