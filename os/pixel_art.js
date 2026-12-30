@@ -279,6 +279,7 @@
 
   function tickWallpaper() {
     if (!wpCtx) return;
+    if (document.hidden) { requestAnimationFrame(tickWallpaper); return; }
     if (!wpPaused) t += 0.025;
     const sc = SCENES.find(s => s.id === currentScene) || SCENES[0];
     const ctx = wpCtx;

@@ -275,7 +275,7 @@ body.taskbar-top .os-window.maximized { top: 46px !important; }
 .mem-card.vis { background: #192447; }
 .g2048-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: #0a0f24; padding: 6px; }
 .g2048-cell { height: 62px; display: flex; align-items: center; justify-content: center; background: #1d2747; font-family: var(--font-px); font-size: 13px; color: #fff; }
-.g2048-cell.v2 { background: #284b7a; } .g2048-cell.v4 { background: #287556; } .g2048-cell.v8 { background: #b86b28; } .g2048-cell.v16 { background: #b52432; } .g2048-cell.v32 { background: #7d3699; }
+.g2048-cell.v2 { background: #284b7a; } .g2048-cell.v4 { background: #287556; } .g2048-cell.v8 { background: #b86b28; } .g2048-cell.v16 { background: #b52432; } .g2048-cell.v32 { background: #7d3699; } .g2048-cell.v64 { background: #d94350; } .g2048-cell.v128 { background: #2a9db8; } .g2048-cell.v256 { background: #1f8a4c; } .g2048-cell.v512 { background: #c9921a; } .g2048-cell.v1024 { background: #a83279; } .g2048-cell.v2048 { background: #ffd84a; color: #0d1328; }
 .slot-reels { display: flex; gap: 14px; font-size: 48px; background: #0b1024; padding: 14px 24px; border: 3px solid var(--accent); }
 .big-mandarin { font-size: 86px; background: transparent; border: none; cursor: pointer; transition: transform 0.06s; }
 .big-mandarin:active { transform: scale(0.88); }

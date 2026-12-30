@@ -996,8 +996,10 @@
         return;
       }
 
-      // Ctrl+F find
+      // Ctrl+F find (only when cmd is visible!)
       if (e.ctrlKey && e.key.toLowerCase() === "f") {
+        const cm = document.getElementById("cmdShellMount");
+        if (cm && cm.classList.contains("hidden")) return;
         e.preventDefault();
         openFind();
         return;
@@ -1033,7 +1035,13 @@
         return;
       }
 
-      // Focus input for regular typing
+      // Focus input for regular typing ONLY when cmd viewport or hiddenInput is active (never steal focus from other OS apps!)
+      const activeTag = document.activeElement && document.activeElement.tagName;
+      if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") {
+        if (document.activeElement !== hiddenInput) return;
+      }
+      const cmdWin = document.getElementById("cmdShellMount");
+      if (cmdWin && cmdWin.classList.contains("hidden")) return;
       if (document.activeElement !== hiddenInput && !e.ctrlKey && !e.altKey && !e.metaKey && e.key.length === 1) {
         focusInput();
       }

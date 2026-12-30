@@ -551,35 +551,51 @@
     }
   }
 
+  let stickyCleanups = [];
   function renderStickyNotes() {
+    stickyCleanups.forEach(fn => fn());
+    stickyCleanups = [];
     document.querySelectorAll(".os-sticky").forEach(el => el.remove());
     osState.stickyNotes.forEach(note => {
       const el = document.createElement("div");
       el.className = "os-sticky";
       el.style.background = note.color || "#f7dc72";
-      el.style.right = (note.right || 260) + "px";
+      if (note.left !== undefined) el.style.left = note.left + "px";
+      else el.style.right = (note.right || 260) + "px";
       el.style.top = (note.y || 24) + "px";
       el.innerHTML = `<div class="sticky-head"><span>СТИКЕР</span><button type="button" class="sticky-del">×</button></div><textarea>${esc(note.text)}</textarea>`;
-      el.querySelector(".sticky-del").onclick = () => {
-        osState.stickyNotes = osState.stickyNotes.filter(n => n.id !== note.id);
-        saveOS(); el.remove();
-      };
       el.querySelector("textarea").addEventListener("input", (e) => {
         note.text = e.target.value; saveOS();
       });
-      // Drag sticky
       let dg = false, dx = 0, dy = 0;
-      el.querySelector(".sticky-head").addEventListener("mousedown", (e) => {
+      const onDown = (e) => {
         if (e.target.closest("button")) return;
         dg = true; const r = el.getBoundingClientRect(); dx = e.clientX - r.left; dy = e.clientY - r.top;
-      });
-      window.addEventListener("mousemove", (e) => {
+      };
+      const onMove = (e) => {
         if (!dg) return;
+        note.left = Math.max(0, Math.min(window.innerWidth - 120, e.clientX - dx));
+        note.y = Math.max(0, Math.min(window.innerHeight - 90, e.clientY - dy));
         el.style.right = "auto";
-        el.style.left = Math.max(0, e.clientX - dx) + "px";
-        el.style.top = Math.max(0, e.clientY - dy) + "px";
-      });
-      window.addEventListener("mouseup", () => { dg = false; });
+        el.style.left = note.left + "px";
+        el.style.top = note.y + "px";
+      };
+      const onUp = () => { if (dg) { dg = false; saveOS(); } };
+      const head = el.querySelector(".sticky-head");
+      head.addEventListener("mousedown", onDown);
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+      const cleanup = () => {
+        head.removeEventListener("mousedown", onDown);
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+      };
+      stickyCleanups.push(cleanup);
+      el.querySelector(".sticky-del").onclick = () => {
+        cleanup();
+        osState.stickyNotes = osState.stickyNotes.filter(n => n.id !== note.id);
+        saveOS(); el.remove();
+      };
       document.getElementById("desktop").appendChild(el);
     });
   }

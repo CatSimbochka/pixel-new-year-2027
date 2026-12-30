@@ -116,24 +116,40 @@
     }
   });
 
-  // 32. Калькулятор
+  // 32. Калькулятор (safe expression evaluation + keyboard!)
   reg({
     id: "calc", name: "Калькулятор", icon: "calc", category: "Утилиты",
-    desc: "Классический пиксельный калькулятор", w: 290, h: 360,
+    desc: "Пиксельный калькулятор с поддержкой клавиатуры", w: 295, h: 380,
     render(body) {
       let expr = "";
       body.innerHTML = `<div class="app-pad"><div id="clDisp" class="calc-disp">0</div><div class="calc-grid" id="clG"></div></div>`;
-      const keys = ["7","8","9","/","4","5","6","*","1","2","3","-","0",".","=","+","C"];
-      keys.forEach(k => {
+      const safeEval = (s) => {
+        const clean = String(s || "0").replace(/[^0-9+\-*/.()]/g, "");
+        if (!clean) return "0";
+        const val = Function(`"use strict";return (${clean})`)();
+        if (!isFinite(val)) return "÷ 0!";
+        return String(Math.round(val * 1e8) / 1e8);
+      };
+      const press = (k) => {
+        if (k === "C") expr = "";
+        else if (k === "⌫") expr = expr.slice(0, -1);
+        else if (k === "=") { try { expr = safeEval(expr); } catch { expr = "ERR"; } }
+        else expr += k;
+        body.querySelector("#clDisp").textContent = expr || "0";
+      };
+      ["7","8","9","/","4","5","6","*","1","2","3","-","0",".","=","+","C","⌫"].forEach(k => {
         const b = document.createElement("button"); b.className = "px-btn"; b.textContent = k;
-        b.onclick = () => {
-          if (k === "C") expr = "";
-          else if (k === "=") { try { expr = String(Function(`"use strict";return (${expr || 0})`)()); } catch { expr = "ERR"; } }
-          else expr += k;
-          body.querySelector("#clDisp").textContent = expr || "0";
-        };
+        b.onclick = () => press(k);
         body.querySelector("#clG").appendChild(b);
       });
+      const kd = (e) => {
+        if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+        if (/^[0-9+\-*/.]$/.test(e.key)) press(e.key);
+        else if (e.key === "Enter") press("=");
+        else if (e.key === "Backspace") press("⌫");
+      };
+      window.addEventListener("keydown", kd);
+      return () => window.removeEventListener("keydown", kd);
     }
   });
 
@@ -187,19 +203,26 @@
     }
   });
 
-  // 36. Чат с Дедом Морозом
+  // 36. Чат с Дедом Морозом (smart replies + 30 jokes & 30 predictions from NYContent!)
   reg({
     id: "chat", name: "Чат с Сантой", icon: "chat", category: "Праздник",
-    desc: "Поболтай с Дедом Морозом прямо на рабочем столе!", w: 460, h: 410,
+    desc: "Поболтай с Дедом Морозом — шутки, предсказания и советы!", w: 470, h: 420,
     render(body) {
-      const replies = ["Хо-хо-хо! Отличная мысль! Записал в список хороших ребят!", "Олени одобряют! Передавай привет мандаринам!", "Главное в 2027 — беречь себя и чаще улыбаться!", "Я уже проверяю мешок с подарками! ✨", "Оливье само себя не доест, но ты молодец!"];
-      body.innerHTML = `<div class="chat-box" id="chLog"><div class="ch-msg bot">🎅 Хо-хо-хо! Я Дед Мороз! Как твоё настроение?</div></div>
+      const base = ["Хо-хо-хо! Отличная мысль! Записал в список хороших ребят!", "Олени одобряют! Передавай привет мандаринам!", "Главное в 2027 — беречь себя и чаще улыбаться!"];
+      body.innerHTML = `<div class="chat-box" id="chLog"><div class="ch-msg bot">🎅 Хо-хо-хо! Напиши слово «шутка», «предсказание» или любой вопрос!</div></div>
         <div class="app-form-row"><input id="chIn" class="px-input" placeholder="Напиши сообщение..."/><button class="px-btn accent" id="chSend">►</button></div>`;
       const send = () => {
         const v = body.querySelector("#chIn").value.trim(); if (!v) return;
+        const low = v.toLowerCase();
         const log = body.querySelector("#chLog");
         log.innerHTML += `<div class="ch-msg me">${OS.esc(v)}</div>`; body.querySelector("#chIn").value = "";
-        setTimeout(() => { log.innerHTML += `<div class="ch-msg bot">🎅 ${replies[Math.floor(Math.random()*replies.length)]}</div>`; log.scrollTop = log.scrollHeight; A.sfx.tick(); }, 450);
+        let reply = base[Math.floor(Math.random() * base.length)];
+        const NC = window.NYContent;
+        if (low.includes("шут") || low.includes("анек")) reply = NC.jokes[Math.floor(Math.random() * NC.jokes.length)];
+        else if (low.includes("предск") || low.includes("будущ")) reply = NC.predictions[Math.floor(Math.random() * NC.predictions.length)];
+        else if (low.includes("подар")) reply = "Идея подарка: " + NC.gifts[Math.floor(Math.random() * NC.gifts.length)].join(" — ");
+        else if (low.includes("тост")) reply = NC.toasts[Math.floor(Math.random() * NC.toasts.length)][1];
+        setTimeout(() => { log.innerHTML += `<div class="ch-msg bot">🎅 ${OS.esc(reply)}</div>`; log.scrollTop = log.scrollHeight; A.sfx.tick(); }, 350);
       };
       body.querySelector("#chSend").onclick = send;
       body.querySelector("#chIn").onkeydown = (e) => { if (e.key === "Enter") send(); };
@@ -303,77 +326,98 @@
     }
   });
 
-  // 42. Шар Судьбы & Печеньки
+  // 42. Шар Судьбы & Печеньки (30 predictions!)
   reg({
     id: "oracle", name: "Шар Судьбы", icon: "oracle", category: "Праздник",
-    desc: "Задай вопрос волшебному шару 8 или разломи печеньку с предсказанием!", w: 420, h: 370,
+    desc: "Волшебный шар 8 + 30 предсказаний на 2027 год!", w: 430, h: 380,
     render(body) {
-      const ans = ["Определённо да!","Без сомнений!","Звёзды улыбаются!","Спроси после оливье","Удача уже рядом","Действуй смело!"];
+      const preds = (window.NYContent && window.NYContent.predictions) || ["Удача уже рядом!"];
       body.innerHTML = `<div class="app-pad center-col"><input id="orIn" class="px-input" style="width:100%" placeholder="Задай вопрос..."/>
-        <button class="magic-ball" id="orBall">8</button><div id="orOut" class="app-status">Нажми на шар!</div></div>`;
+        <button class="magic-ball" id="orBall">8</button><div id="orOut" class="app-status" style="text-align:center">Нажми на шар!</div></div>`;
       body.querySelector("#orBall").onclick = () => {
-        const r = ans[Math.floor(Math.random() * ans.length)];
+        const r = preds[Math.floor(Math.random() * preds.length)];
         body.querySelector("#orOut").textContent = "🔮 " + r; A.sfx.magic();
       };
     }
   });
 
-  // 43. Книга Рецептов
+  // 43. Книга Рецептов (ALL 40 recipes from NYContent + search!)
   reg({
-    id: "recipes", name: "Книга Рецептов", icon: "recipes", category: "Праздник",
-    desc: "Праздничные блюда, салаты, десерты и зимние напитки!", w: 500, h: 400,
+    id: "recipes", name: "Книга Рецептов (40)", icon: "recipes", category: "Праздник",
+    desc: "40 праздничных салатов, закусок, горячего, десертов и напитков!", w: 540, h: 440,
     render(body) {
-      const list = [
-        ["Оливье", "Картофель, морковь, яйца, солёные огурцы, колбаса/курица, горошек, майонез."],
-        ["Селёдка под шубой", "Сельдь → лук → картофель → морковь → свёкла (+майонез между слоями)."],
-        ["Глинтвейн б/а", "Вишнёвый сок, апельсин, корица, гвоздика, мёд. Не кипятить!"],
-        ["Имбирное печенье", "Мука, масло, мёд, имбирь, корица. 180°C на 10 минут."],
-        ["Бутерброды с икрой", "Багет + сливочное масло + красная икра + укроп."],
-        ["Рассол 1 января", "Достать банку, сделать глоток — HP +100%."]
-      ];
-      body.innerHTML = `<div class="app-pad"><div id="rcL" class="col-btns"></div></div>`;
-      list.forEach(([t, d]) => { const c = document.createElement("div"); c.className = "card-info"; c.innerHTML = `<b>🍽 ${t}</b><br>${d}`; body.querySelector("#rcL").appendChild(c); });
+      const list = (window.NYContent && window.NYContent.recipes) || [["Оливье","Салат","Классический рецепт"]];
+      body.innerHTML = `<div class="app-toolbar"><input id="rcQ" class="px-input" placeholder="Поиск среди 40 рецептов..."/></div><div class="app-pad"><div id="rcL" class="col-btns"></div></div>`;
+      const draw = () => {
+        const q = body.querySelector("#rcQ").value.trim().toLowerCase();
+        const box = body.querySelector("#rcL"); box.innerHTML = "";
+        list.filter(([t,c,d]) => !q || t.toLowerCase().includes(q) || c.toLowerCase().includes(q) || d.toLowerCase().includes(q)).forEach(([t, c, d]) => {
+          const el = document.createElement("div"); el.className = "card-info";
+          el.innerHTML = `<b>🍽 ${OS.esc(t)}</b> <span class="fg-e">[${OS.esc(c)}]</span><br>${OS.esc(d)}`;
+          box.appendChild(el);
+        });
+      };
+      body.querySelector("#rcQ").oninput = draw; draw();
     }
   });
 
-  // 44. Кинотеатр и Плейлист
+  // 44. Кинотеатр и Плейлист (ALL 40 movies/cartoons/books/tracks!)
   reg({
-    id: "cinema", name: "Кино & Плейлист", icon: "cinema", category: "Уют",
-    desc: "Рандомайзер новогодних фильмов, мультиков и треков на вечер!", w: 460, h: 360,
+    id: "cinema", name: "Кино & Медиа (40)", icon: "cinema", category: "Уют",
+    desc: "40 лучших фильмов, мультиков, аниме, книг и треков на зиму!", w: 520, h: 430,
     render(body) {
-      const movies = ["Один дома (1990)","Клаус (2019)","Отпуск по обмену","Гарри Поттер 1","Ирония судьбы","Реальная любовь","Полярный экспресс","Эльф (2003)","Зима в Простоквашино"];
-      body.innerHTML = `<div class="app-pad center-col"><div id="cnOut" class="pixel-counter" style="font-size:18px;text-align:center">${movies[0]}</div>
-        <button class="px-btn accent" id="cnRnd">🎲 Случайный фильм</button>
-        <div class="card-info" style="width:100%;margin-top:10px">🎵 <b>Плейлист:</b><br>• Frank Sinatra — Let It Snow<br>• Wham! — Last Christmas<br>• ABBA — Happy New Year</div></div>`;
-      body.querySelector("#cnRnd").onclick = () => { body.querySelector("#cnOut").textContent = "🎬 " + movies[Math.floor(Math.random() * movies.length)]; A.sfx.tick(); };
+      const all = (window.NYContent && window.NYContent.media) || [["Один дома (1990)","Фильм","Комедия"]];
+      body.innerHTML = `<div class="app-toolbar"><button class="px-btn accent" id="cnRnd">🎲 Случайный</button><input id="cnQ" class="px-input" placeholder="Фильтр..."/></div>
+        <div class="app-pad"><div id="cnPick" class="app-status"></div><div id="cnList" class="col-btns"></div></div>`;
+      const draw = () => {
+        const q = body.querySelector("#cnQ").value.trim().toLowerCase();
+        const l = body.querySelector("#cnList"); l.innerHTML = "";
+        all.filter(([t,k,g]) => !q || t.toLowerCase().includes(q) || k.toLowerCase().includes(q) || g.toLowerCase().includes(q)).forEach(([t,k,g]) => {
+          const row = document.createElement("div"); row.className = "todo-row";
+          row.innerHTML = `<span><b>${OS.esc(t)}</b></span><span class="fg-b">${OS.esc(k)} • ${OS.esc(g)}</span>`;
+          l.appendChild(row);
+        });
+      };
+      body.querySelector("#cnRnd").onclick = () => { const p = all[Math.floor(Math.random()*all.length)]; body.querySelector("#cnPick").textContent = `🎬 Совет: ${p[0]} (${p[1]})`; A.sfx.tick(); };
+      body.querySelector("#cnQ").oninput = draw; draw();
     }
   });
 
-  // 45. Карта Мира (часовые пояса)
+  // 45. Карта Мира (ALL 30 cities!)
   reg({
-    id: "world", name: "Новый год в мире", icon: "world", category: "Праздник",
-    desc: "Где прямо сейчас ближе всего полночь 2027!", w: 480, h: 380,
+    id: "world", name: "Мир: 30 городов", icon: "world", category: "Праздник",
+    desc: "Живое время Нового года в 30 городах мира!", w: 500, h: 440,
     render(body) {
-      const cities = [["Камчатка",12],["Владивосток",10],["Иркутск",8],["Москва",3],["Париж",1],["Лондон",0],["Нью-Йорк",-5],["Токио",9]];
+      const cities = (window.NYContent && window.NYContent.cities) || [["Москва",3]];
       const upd = () => {
         const utc = Date.now() + new Date().getTimezoneOffset() * 60000;
         body.innerHTML = `<div class="app-pad"><div class="col-btns">${cities.map(([c, o]) => {
           const d = new Date(utc + o * 3600000);
-          return `<div class="todo-row"><span>🌍 ${c} (UTC${o>=0?"+"+o:o})</span><b class="fg-e">${d.toTimeString().slice(0,5)}</b></div>`;
+          return `<div class="todo-row"><span>🌍 ${OS.esc(c)} (UTC${o>=0?"+"+o:o})</span><b class="fg-e">${d.toTimeString().slice(0,5)}</b></div>`;
         }).join("")}</div></div>`;
       };
-      upd(); const iv = setInterval(upd, 10000); return () => clearInterval(iv);
+      upd(); const iv = setInterval(upd, 15000); return () => clearInterval(iv);
     }
   });
 
-  // 46. Погода в Лапландии
+  // 46. Погода (ALL 30 locations!)
   reg({
-    id: "weather", name: "Погода", icon: "weather", category: "Уют",
-    desc: "Прогноз из резиденции Деда Мороза!", w: 380, h: 310,
+    id: "weather", name: "Погода (30 мест)", icon: "weather", category: "Уют",
+    desc: "Погода в 30 зимних точках мира от Лапландии до Марса!", w: 460, h: 420,
     render(body) {
-      body.innerHTML = `<div class="app-pad center-col"><div style="font-size:48px">🌨</div><div class="pixel-counter">-11°C</div>
-        <div class="app-status">Лапландия • Пушистый снег</div>
-        <div class="card-info" style="width:100%">Сугробы: 84 см<br>Ветер: 4 м/с северный<br>Вероятность мандаринов: 100%</div></div>`;
+      const list = (window.NYContent && window.NYContent.weather) || [["Лапландия","-14°C","Снег"]];
+      let idx = 0;
+      const draw = () => {
+        const [city, temp, cond] = list[idx];
+        body.innerHTML = `<div class="app-pad center-col"><div style="font-size:44px">🌨</div><div class="pixel-counter">${OS.esc(temp)}</div>
+          <div class="app-status">${OS.esc(city)} • ${OS.esc(cond)}</div>
+          <div class="mixer-row"><button class="px-btn" id="wtP">←</button><button class="px-btn accent" id="wtR">Случайный</button><button class="px-btn" id="wtN">→</button></div>
+          <div class="app-hint">Место ${idx+1} из ${list.length}</div></div>`;
+        body.querySelector("#wtP").onclick = () => { idx = (idx - 1 + list.length) % list.length; draw(); };
+        body.querySelector("#wtN").onclick = () => { idx = (idx + 1) % list.length; draw(); };
+        body.querySelector("#wtR").onclick = () => { idx = Math.floor(Math.random()*list.length); draw(); };
+      };
+      draw();
     }
   });
 
