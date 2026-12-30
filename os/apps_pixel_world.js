@@ -1125,6 +1125,14 @@
         burst(myX, myY, "#eef6ff", 6);
         if (A && A.sfx && A.sfx.tick) A.sfx.tick();
       }
+      const KEY_CODE_MAP = {
+        KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d",
+        KeyE: "e", KeyQ: "q", KeyM: "m", KeyF: "f",
+        KeyT: "t", KeyC: "c", KeyK: "k", KeyR: "r",
+        ArrowUp: "arrowup", ArrowDown: "arrowdown", ArrowLeft: "arrowleft", ArrowRight: "arrowright",
+        ShiftLeft: "shift", ShiftRight: "shift", Space: " "
+      };
+      const normKey = (e) => KEY_CODE_MAP[e.code] || (e.key ? e.key.toLowerCase() : "");
       const keys = new Set();
       const onKeyDown = (e) => {
         const tag = document.activeElement && document.activeElement.tagName;
@@ -1132,7 +1140,7 @@
           if (e.key === "Escape") document.activeElement.blur();
           return;
         }
-        const k = e.key.toLowerCase();
+        const k = normKey(e);
         if (k === "enter") { e.preventDefault(); inputEl.focus(); return; }
         if (k === "m") { toggleMap(); return; }
         if (k === "f") { toggleFullscreen(); return; }
@@ -1140,8 +1148,8 @@
         if (k === "c") { cycleColor(); return; }
         if (k === "k") { cycleSkin(); return; }
         if (k === "r") { connectMqtt(0); OS.toast("Пиксель-Мир", "Переподключение к онлайн-серверу..."); return; }
-        if (k >= "1" && k <= String(DISTRICTS.length)) {
-          const d = DISTRICTS[Number(k) - 1];
+        if (e.key >= "1" && e.key <= String(DISTRICTS.length)) {
+          const d = DISTRICTS[Number(e.key) - 1];
           if (d) { teleportSafe(d.x, d.y); myMsg = d.label; myMsgUntil = Date.now() + 2000; }
           return;
         }
@@ -1156,12 +1164,21 @@
         if (k === "escape" && mapOpen) { toggleMap(false); return; }
         if (k === "escape" && isFS) { toggleFullscreen(); return; }
         if (["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","shift"].includes(k)) {
+          if (k.startsWith("arrow")) e.preventDefault();
           keys.add(k); if (k !== "shift") { targetX = null; targetY = null; }
         }
       };
-      const onKeyUp = (e) => keys.delete(e.key.toLowerCase());
+      const onKeyUp = (e) => {
+        const k = normKey(e);
+        keys.delete(k);
+        if (e.key) keys.delete(e.key.toLowerCase());
+      };
+      const onWinBlur = () => keys.clear();
+      const onVisChange = () => { if (document.hidden) keys.clear(); };
       window.addEventListener("keydown", onKeyDown);
       window.addEventListener("keyup", onKeyUp);
+      window.addEventListener("blur", onWinBlur);
+      document.addEventListener("visibilitychange", onVisChange);
 
       turboBtn.onclick = () => {
         turbo = !turbo;
@@ -1169,6 +1186,10 @@
         turboBtn.style.color = turbo ? "#0d1328" : "";
       };
       cv.addEventListener("click", (e) => {
+        if (document.activeElement && document.activeElement.blur && document.activeElement !== document.body) {
+          const t = document.activeElement.tagName;
+          if (t === "INPUT" || t === "TEXTAREA" || t === "SELECT" || t === "BUTTON") document.activeElement.blur();
+        }
         const r = cv.getBoundingClientRect();
         const wx = camX + ((e.clientX - r.left) / r.width) * VIEW_W;
         const wy = camY + ((e.clientY - r.top) / r.height) * VIEW_H;
@@ -1849,6 +1870,8 @@
         clearInterval(hb); clearInterval(npcTimer); clearInterval(fwTimer);
         window.removeEventListener("keydown", onKeyDown);
         window.removeEventListener("keyup", onKeyUp);
+        window.removeEventListener("blur", onWinBlur);
+        document.removeEventListener("visibilitychange", onVisChange);
         window.removeEventListener("pagehide", onLeave);
         window.removeEventListener("beforeunload", onLeave);
         document.removeEventListener("fullscreenchange", onFsChange);
