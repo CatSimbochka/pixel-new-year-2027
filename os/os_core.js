@@ -570,14 +570,18 @@
         note.text = e.target.value; saveOS();
       });
       let dg = false, dx = 0, dy = 0;
+      const getPt = (e) => (e.touches && e.touches[0]) ? e.touches[0] : e;
       const onDown = (e) => {
         if (e.target.closest("button")) return;
-        dg = true; const r = el.getBoundingClientRect(); dx = e.clientX - r.left; dy = e.clientY - r.top;
+        const p = getPt(e);
+        dg = true; const r = el.getBoundingClientRect(); dx = p.clientX - r.left; dy = p.clientY - r.top;
       };
       const onMove = (e) => {
         if (!dg) return;
-        note.left = Math.max(0, Math.min(window.innerWidth - 120, e.clientX - dx));
-        note.y = Math.max(0, Math.min(window.innerHeight - 90, e.clientY - dy));
+        const p = getPt(e);
+        if (e.cancelable) e.preventDefault();
+        note.left = Math.max(0, Math.min(window.innerWidth - 120, p.clientX - dx));
+        note.y = Math.max(0, Math.min(window.innerHeight - 90, p.clientY - dy));
         el.style.right = "auto";
         el.style.left = note.left + "px";
         el.style.top = note.y + "px";
@@ -585,12 +589,18 @@
       const onUp = () => { if (dg) { dg = false; saveOS(); } };
       const head = el.querySelector(".sticky-head");
       head.addEventListener("mousedown", onDown);
+      head.addEventListener("touchstart", onDown, { passive: true });
       window.addEventListener("mousemove", onMove);
+      window.addEventListener("touchmove", onMove, { passive: false });
       window.addEventListener("mouseup", onUp);
+      window.addEventListener("touchend", onUp);
       const cleanup = () => {
         head.removeEventListener("mousedown", onDown);
+        head.removeEventListener("touchstart", onDown);
         window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("touchmove", onMove);
         window.removeEventListener("mouseup", onUp);
+        window.removeEventListener("touchend", onUp);
       };
       stickyCleanups.push(cleanup);
       el.querySelector(".sticky-del").onclick = () => {
@@ -802,6 +812,7 @@
     resetOS: () => {
       osState = JSON.parse(JSON.stringify(defaultOS));
       window.NYOS.state = osState;
+      document.querySelectorAll(".desk-filter-btn").forEach(b => b.classList.toggle("active", b.dataset.cat === "all"));
       saveOS();
       applyOSPreferences();
       renderStickyNotes();

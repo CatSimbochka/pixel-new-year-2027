@@ -16,7 +16,9 @@
     id: "reaction", name: "Реакция (мс)", icon: "reaction", category: "Игры",
     desc: "Жди зелёный экран и кликай как можно быстрее!", w: 420, h: 320,
     render(body) {
-      let state = "idle", t0 = 0, timer = null, best = Number(localStorage.getItem("ny_react_best") || 0);
+      const getLS = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+      const setLS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+      let state = "idle", t0 = 0, timer = null, best = Number(getLS("ny_react_best") || 0);
       body.innerHTML = `<button id="rcPad" style="width:100%;height:100%;border:none;background:#1a264d;color:#fff;font-size:20px;font-weight:700;cursor:pointer">Нажми, чтобы начать<br><small style="opacity:.7">Рекорд: ${best ? best + " мс" : "—"}</small></button>`;
       const pad = body.querySelector("#rcPad");
       pad.onclick = () => {
@@ -27,7 +29,7 @@
           clearTimeout(timer); state = "done"; pad.style.background = "#b86b28"; pad.innerHTML = "Слишком рано! Нажми ещё раз.";
         } else if (state === "go") {
           const ms = Math.round(performance.now() - t0); state = "done";
-          if (!best || ms < best) { best = ms; localStorage.setItem("ny_react_best", String(best)); }
+          if (!best || ms < best) { best = ms; setLS("ny_react_best", String(best)); }
           pad.style.background = "#1a264d"; pad.innerHTML = `⚡ ${ms} мс!<br><small>Рекорд: ${best} мс (клик — заново)</small>`;
           A.sfx.coin();
         }
@@ -41,7 +43,9 @@
     id: "cps", name: "CPS Тест", icon: "cps", category: "Игры",
     desc: "Сколько кликов в секунду ты сделаешь за 5 секунд?", w: 400, h: 330,
     render(body) {
-      let running = false, clicks = 0, left = 5, timer = null, best = Number(localStorage.getItem("ny_cps_best") || 0);
+      const getLS = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+      const setLS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+      let running = false, clicks = 0, left = 5, timer = null, best = Number(getLS("ny_cps_best") || 0);
       body.innerHTML = `<div class="app-pad center-col">
         <div id="cpSt" class="app-status">Рекорд: ${best.toFixed(1)} CPS</div>
         <button id="cpBtn" class="px-btn accent big-btn" style="width:240px;height:120px;font-size:20px">КЛИКНИ ДЛЯ СТАРТА</button>
@@ -53,12 +57,14 @@
           btn.textContent = "КЛИКАЙ! (1)";
           timer = setInterval(() => {
             left--;
-            body.querySelector("#cpInfo").textContent = `Осталось: ${left} с`;
+            const infoEl = body.querySelector("#cpInfo");
+            if (infoEl) infoEl.textContent = `Осталось: ${left} с`;
             if (left <= 0) {
               clearInterval(timer); running = false;
               const cps = clicks / 5;
-              if (cps > best) { best = cps; localStorage.setItem("ny_cps_best", String(best)); }
-              body.querySelector("#cpSt").textContent = `Итог: ${cps.toFixed(1)} CPS (Рекорд: ${best.toFixed(1)})`;
+              if (cps > best) { best = cps; setLS("ny_cps_best", String(best)); }
+              const stEl = body.querySelector("#cpSt");
+              if (stEl) stEl.textContent = `Итог: ${cps.toFixed(1)} CPS (Рекорд: ${best.toFixed(1)})`;
               btn.textContent = "ЕЩЁ РАЗ"; A.sfx.coin();
             }
           }, 1000);

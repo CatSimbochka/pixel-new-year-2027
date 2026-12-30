@@ -818,7 +818,9 @@
       barcode_gen:() => { drawFrame("#181e2b", "#0b0e14", "#b8c9ea"); d(3, 3, 10, 10, "#fff"); d(4, 4, 2, 8, "#0d1328"); d(7, 4, 1, 8, "#0d1328"); d(9, 4, 3, 8, "#0d1328"); },
       metronome:  () => { drawFrame("#332314", "#1c130b", "#e09f4a"); d(5, 4, 6, 9, "#c87b3d"); d(7, 2, 2, 9, "#ffd84a"); d(6, 11, 4, 2, "#0d1328"); },
       morse_app:  () => { drawFrame("#14263b", "#0a1521", "#64a5e8"); d(3, 7, 2, 2, "#ffd84a"); d(6, 7, 4, 2, "#4ef28f"); d(11, 7, 2, 2, "#ffd84a"); },
-      halloffame: () => { drawFrame("#3b2c0d", "#211705", "#ffd84a"); d(4, 3, 8, 5, "#ffd84a"); d(6, 8, 4, 3, "#f29435"); d(4, 11, 8, 2, "#ffd84a"); d(6, 4, 4, 2, "#fff"); }
+      halloffame: () => { drawFrame("#3b2c0d", "#211705", "#ffd84a"); d(4, 3, 8, 5, "#ffd84a"); d(6, 8, 4, 3, "#f29435"); d(4, 11, 8, 2, "#ffd84a"); d(6, 4, 4, 2, "#fff"); },
+      universe1m: () => { drawFrame("#120f33", "#07051a", "#a78bfa"); d(3, 3, 10, 10, "#1e1b4b"); d(4, 4, 2, 2, "#ffd84a"); d(10, 4, 2, 2, "#72e8ff"); d(6, 6, 4, 4, "#e879f9"); d(4, 10, 2, 2, "#4ef28f"); d(10, 10, 2, 2, "#ff5e6c"); d(7, 7, 2, 2, "#fff"); },
+      qa2m:       () => { drawFrame("#0f2b22", "#071712", "#4ef28f"); d(3, 3, 10, 10, "#133b2e"); d(4, 8, 2, 2, "#4ef28f"); d(6, 10, 2, 2, "#4ef28f"); d(8, 8, 2, 2, "#4ef28f"); d(10, 6, 2, 2, "#4ef28f"); d(10, 4, 2, 2, "#ffd84a"); }
     };
 
     (MAP[id] || MAP.settings)();
@@ -833,7 +835,7 @@
     setPaused: (v) => { wpPaused = !!v; },
     isPaused: () => wpPaused,
     setShowSnow: (v) => { wpShowSnow = !!v; },
-    setSnowDensity: (v) => { wpSnowDensity = Math.max(0.2, Math.min(2, v)); },
+    setSnowDensity: (v) => { wpSnowDensity = Math.max(0.2, Math.min(3, v)); },
     setShowAurora: (v) => { wpShowAurora = !!v; },
     setShowSleigh: (v) => { wpShowSleigh = !!v; },
     renderIcon

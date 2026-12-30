@@ -113,11 +113,20 @@
       ctx.fillText("2027!", lx, ly);
       raf = requestAnimationFrame(tick);
     };
+    const onResize = () => { cv.width = window.innerWidth; cv.height = window.innerHeight; };
     const exit = () => {
       ssActive = false; cancelAnimationFrame(raf); ov.remove();
-      window.removeEventListener("keydown", exit); ov.removeEventListener("mousedown", exit);
+      window.removeEventListener("keydown", exit);
+      window.removeEventListener("resize", onResize);
+      ov.removeEventListener("mousedown", exit);
+      ov.removeEventListener("touchstart", exit);
     };
-    setTimeout(() => { window.addEventListener("keydown", exit); ov.addEventListener("mousedown", exit); }, 150);
+    window.addEventListener("resize", onResize);
+    setTimeout(() => {
+      window.addEventListener("keydown", exit);
+      ov.addEventListener("mousedown", exit);
+      ov.addEventListener("touchstart", exit, { passive: true });
+    }, 150);
     tick();
   }
 
