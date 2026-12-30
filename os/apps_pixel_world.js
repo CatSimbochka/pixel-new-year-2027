@@ -1422,7 +1422,7 @@
         if (!alive) return;
         sendState();
         const now = Date.now(); let changed = false;
-        peers.forEach((p, id) => { if (now - p.seen > 9000) { peers.delete(id); changed = true; } });
+        peers.forEach((p, id) => { if (now - p.seen > 16000) { peers.delete(id); changed = true; } });
         if (changed) updateStatus();
       }, 3000);
       const npcTimer = setInterval(() => {
