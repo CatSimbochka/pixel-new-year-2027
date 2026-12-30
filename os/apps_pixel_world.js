@@ -1,12 +1,15 @@
 /* ============================================================================
-   os/apps_pixel_world.js — App #103: Пиксель-Мир (БЕСКОНЕЧНЫЙ ОТКРЫТЫЙ МИР!)
-   • Безграничный процедурный мир на чанках 512×512 (нет рамок и стен — уходи куда угодно!)
-   • 6 биомов: Снежная равнина, Хвойный лес, Неоновый мегаполис, Ледяное озеро,
-     Горы, Праздничный городок — одинаковы для всех игроков по seed (cx, cy)!
-   • Проработанный центр у (0,0): Гигантская ёлка, Деревня, Ледяной замок, Ярмарка с костром
-   • Живая мини-карта + полноэкранная интерактивная карта (перетаскивание, зум, телепорт, осмотр!)
-   • 10 детальных скинов + полная палитра HEX (#RRGGBB) + Турбо-режим (Shift / кнопка ⚡)
-   • Постоянная история чата (localStorage) + пузыри речи + эмоции + MQTT онлайн
+   os/apps_pixel_world.js — App #103: Пиксель-Мир (Логичный 1920×1280 онлайн мир!)
+   • Настоящие коллизии (AABB со скольжением вдоль стен): нельзя проходить сквозь
+     дома, ёлку, замок, ларьки, небоскрёбы, костёр, снеговиков и стволы сосен!
+   • Продуманная карта 1920×1280 (3:2) с чёткой границей из хвойного леса и забора:
+     - Центральная площадь с гигантской ёлкой и Дедом Морозом
+     - Северный городок (4 домика с дорожками к каждой двери)
+     - Ледяной замок и замёрзшее озеро (можно кататься по льду!)
+     - Новогодняя ярмарка (4 ларька + костёр)
+     - Неоновый квартал (3 башни на востоке) и Снежный парк (на западе)
+   • 100% честная мини-карта (150×100, ровно 1:1 по тем же массивам объектов!)
+   • 10 скинов + полная палитра HEX + постоянный чат (localStorage) + MQTT онлайн
    ============================================================================ */
 (function () {
   const OS = window.NYOS;
@@ -17,8 +20,9 @@
   const STORE_CHAT = "pixel_ny_world_chat_v1";
   const TOPIC = "pixel-ny-2027/pixel-world/v1";
 
-  const CHUNK = 512;
+  const WORLD_W = 1920, WORLD_H = 1280;
   const VIEW_W = 680, VIEW_H = 400;
+  const PLAYER_HALF_W = 8, PLAYER_HALF_H = 6; // feet hitbox!
 
   const PRESET_COLORS = ["#ff5e6c", "#4ef28f", "#72e8ff", "#ffd84a", "#ea80fc", "#f29435", "#6aa8ff", "#ffadc6", "#a78bfa", "#ffffff"];
   const SKINS = [
@@ -34,15 +38,144 @@
     { id: "hero",     label: "Герой" }
   ];
 
-  // Handcrafted landmark hubs (plus infinite procedural towns everywhere!)
-  const LANDMARKS = [
-    { id: "plaza",  label: "🎄 Ёлка",       x: 0,     y: 0,    col: "#28a863" },
-    { id: "town",   label: "🏘 Городок",    x: -900,  y: -520, col: "#d95b5b" },
-    { id: "castle", label: "🏰 Замок",      x: 960,   y: -460, col: "#72e8ff" },
-    { id: "fair",   label: "🎪 Ярмарка",    x: 0,     y: 660,  col: "#f29435" },
-    { id: "neon",   label: "🌃 Неон-Сити",  x: 1850,  y: 920,  col: "#ea80fc" },
-    { id: "port",   label: "⚓ Порт",       x: -1750, y: 840,  col: "#58a6ff" }
+  // Single source of truth for map, roads, landmarks, collisions & minimap!
+  const DISTRICTS = [
+    { id: "plaza",  label: "🎄 Площадь", x: 960,  y: 745 },
+    { id: "town",   label: "🏘 Городок", x: 430,  y: 410 },
+    { id: "castle", label: "🏰 Замок",   x: 1500, y: 415 },
+    { id: "fair",   label: "🎪 Ярмарка", x: 960,  y: 1030 },
+    { id: "neon",   label: "🌃 Неон",    x: 1620, y: 760 },
+    { id: "park",   label: "⛄ Парк",    x: 310,  y: 760 }
   ];
+
+  const ROADS = [
+    { x: 180, y: 610, w: 1560, h: 64 },  // Main East-West avenue
+    { x: 928, y: 260, w: 64,   h: 880 }, // Main North-South avenue
+    { x: 398, y: 310, w: 64,   h: 320 }, // Town street
+    { x: 1468, y: 340, w: 64,  h: 300 }, // Castle approach
+    { x: 780, y: 500, w: 360,  h: 280 }  // Central Plaza square
+  ];
+
+  const LAKES = [
+    { x: 1270, y: 690, w: 280, h: 170, label: "Каток" }, // Skateable frozen pond (no wall!)
+    { x: 190,  y: 840, w: 210, h: 130, label: "Пруд" }
+  ];
+
+  const HOUSES = [
+    { x: 200, y: 180, w: 112, h: 74, roof: "#9c2d3e", wall: "#69412d" },
+    { x: 350, y: 150, w: 112, h: 74, roof: "#2c6b54", wall: "#5c3b28" },
+    { x: 520, y: 180, w: 112, h: 74, roof: "#355d94", wall: "#6b4733" },
+    { x: 200, y: 380, w: 112, h: 74, roof: "#8c4a2d", wall: "#5e3e2d" }
+  ];
+
+  const CASTLE = { x: 1360, y: 130, w: 280, h: 186 };
+
+  const TOWERS = [
+    { x: 1620, y: 460, w: 80, h: 115, acc: "#ea80fc" },
+    { x: 1730, y: 430, w: 86, h: 145, acc: "#72e8ff" },
+    { x: 1675, y: 780, w: 92, h: 125, acc: "#4ef28f" }
+  ];
+
+  const STALLS = [
+    { x: 670,  y: 940, w: 94, h: 48, c1: "#d94350", c2: "#fff6dc", label: "МАНДАРИНЫ" },
+    { x: 785,  y: 940, w: 94, h: 48, c1: "#2b8a5e", c2: "#ffd84a", label: "ПОДАРКИ" },
+    { x: 1040, y: 940, w: 94, h: 48, c1: "#3a7bd5", c2: "#eef6ff", label: "КАКАО" },
+    { x: 1155, y: 940, w: 94, h: 48, c1: "#7d3699", c2: "#ffd84a", label: "ИГРУШКИ" }
+  ];
+
+  const CAMPFIRE = { x: 960, y: 1090 };
+  const GIANT_TREE = { x: 960, y: 615 };
+
+  const SNOWMEN = [
+    { x: 285, y: 720 },
+    { x: 430, y: 805 },
+    { x: 1200, y: 470 }
+  ];
+
+  const LAMPS = [
+    [790, 510],[1130, 510],[790, 760],[1130, 760],
+    [390, 420],[470, 420],[390, 580],
+    [1460, 420],[1540, 420],
+    [920, 910],[1000, 910],[650, 1005],[1270, 1005]
+  ];
+
+  // Scenic pine trees (placed cleanly around perimeter and park, NEVER overlapping roads/buildings)
+  const PINES = [
+    // Park (west)
+    { x: 140, y: 680, sc: 1.0, lit: true },
+    { x: 210, y: 720, sc: 0.9, lit: false },
+    { x: 140, y: 810, sc: 1.1, lit: false },
+    { x: 450, y: 710, sc: 0.95, lit: true },
+    { x: 540, y: 820, sc: 1.15, lit: false },
+    { x: 640, y: 770, sc: 0.9, lit: true },
+    // North meadow
+    { x: 720, y: 200, sc: 1.1, lit: false },
+    { x: 790, y: 260, sc: 0.9, lit: true },
+    { x: 1120, y: 210, sc: 1.05, lit: false },
+    { x: 1210, y: 280, sc: 0.95, lit: true },
+    // South corners
+    { x: 220, y: 1110, sc: 1.05, lit: false },
+    { x: 400, y: 1080, sc: 0.95, lit: true },
+    { x: 560, y: 1120, sc: 1.1, lit: false },
+    { x: 1380, y: 1100, sc: 1.05, lit: true },
+    { x: 1520, y: 1060, sc: 0.95, lit: false },
+    { x: 1700, y: 1110, sc: 1.1, lit: false },
+    // Forest edge rim (inside 1920x1280)
+    ...Array.from({ length: 21 }, (_, i) => ({ x: 80 + i * 88, y: 72, sc: 0.95 + (i % 3) * 0.1, lit: i % 5 === 0 })),
+    ...Array.from({ length: 21 }, (_, i) => ({ x: 80 + i * 88, y: 1235, sc: 0.95 + (i % 2) * 0.12, lit: i % 4 === 0 })),
+    ...Array.from({ length: 12 }, (_, i) => ({ x: 64, y: 150 + i * 94, sc: 0.95, lit: false })),
+    ...Array.from({ length: 12 }, (_, i) => ({ x: 1856, y: 150 + i * 94, sc: 0.95, lit: false }))
+  ];
+
+  // Build EXACT ground-level solid colliders (feet hitboxes) from the SAME arrays!
+  function buildColliders() {
+    const cs = [];
+    // Houses: solid lower wall body
+    HOUSES.forEach(h => cs.push({ x: h.x + 2, y: h.y + 30, w: h.w - 4, h: h.h - 30 }));
+    // Castle: solid base wall (slightly recessed under spires)
+    cs.push({ x: CASTLE.x + 4, y: CASTLE.y + 42, w: CASTLE.w - 8, h: CASTLE.h - 44 });
+    // Neon towers
+    TOWERS.forEach(t => cs.push({ x: t.x + 2, y: t.y + t.h - 46, w: t.w - 4, h: 46 }));
+    // Market stalls
+    STALLS.forEach(s => cs.push({ x: s.x + 2, y: s.y + 18, w: s.w - 4, h: s.h - 18 }));
+    // Giant Christmas tree trunk + gift pile
+    cs.push({ x: GIANT_TREE.x - 52, y: GIANT_TREE.y - 22, w: 104, h: 40 });
+    // Campfire stone ring
+    cs.push({ x: CAMPFIRE.x - 20, y: CAMPFIRE.y - 12, w: 40, h: 20 });
+    // Snowmen bases
+    SNOWMEN.forEach(s => cs.push({ x: s.x - 10, y: s.y - 12, w: 20, h: 12 }));
+    // Pine trunks
+    PINES.forEach(p => cs.push({ x: p.x - Math.round(7 * p.sc), y: p.y - 10, w: Math.round(14 * p.sc), h: 10 }));
+    return cs;
+  }
+
+  const COLLIDERS = buildColliders();
+
+  function hitsAny(px, py) {
+    // World rim fence boundary
+    if (px < 94 || px > WORLD_W - 94 || py < 104 || py > WORLD_H - 68) return true;
+    const l = px - PLAYER_HALF_W, r = px + PLAYER_HALF_W;
+    const t = py - PLAYER_HALF_H, b = py + 2;
+    for (let i = 0; i < COLLIDERS.length; i++) {
+      const c = COLLIDERS[i];
+      if (r > c.x && l < c.x + c.w && b > c.y && t < c.y + c.h) return true;
+    }
+    return false;
+  }
+
+  function findSafePoint(x, y) {
+    x = Math.max(100, Math.min(WORLD_W - 100, x));
+    y = Math.max(115, Math.min(WORLD_H - 76, y));
+    if (!hitsAny(x, y)) return { x, y };
+    for (let rad = 20; rad <= 260; rad += 20) {
+      for (let a = 0; a < 12; a++) {
+        const nx = Math.round(x + Math.cos(a * Math.PI / 6) * rad);
+        const ny = Math.round(y + Math.sin(a * Math.PI / 6) * rad);
+        if (!hitsAny(nx, ny)) return { x: nx, y: ny };
+      }
+    }
+    return { x: 960, y: 745 };
+  }
 
   let mqttPromise = null;
   function loadMqtt() {
@@ -77,155 +210,12 @@
     return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
   }
 
-  // Deterministic chunk RNG (same world for every player globally!)
-  function chunkSeed(cx, cy) {
-    let h = Math.imul(cx, 374761393) ^ Math.imul(cy, 668265263) ^ 0x2027beef;
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    return (h ^ (h >>> 16)) >>> 0;
-  }
-  function makeRng(seed) {
-    let s = seed >>> 0;
-    return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
-  }
-
-  function getBiome(cx, cy) {
-    // Keep core around (0,0) cohesive
-    if (cx === 0 && cy === 0) return "plaza";
-    if (Math.abs(cx + 2) <= 0 && Math.abs(cy + 1) <= 0) return "town";
-    if (cx === 2 && cy === -1) return "castle";
-    if (cx === 0 && cy === 1) return "fair";
-    if (cx >= 3 && cx <= 4 && cy >= 1 && cy <= 2) return "neon";
-    if (cx <= -3 && cx >= -4 && cy >= 1 && cy <= 2) return "lake";
-    const r = (chunkSeed(cx, cy) % 100);
-    if (r < 28) return "forest";
-    if (r < 50) return "snow";
-    if (r < 66) return "town";
-    if (r < 80) return "neon";
-    if (r < 90) return "lake";
-    return "mountains";
-  }
-
-  const BIOME_COLOR = {
-    plaza: "#2e4b70",
-    snow: "#d8e7fa",
-    forest: "#c4daf5",
-    town: "#d3dff2",
-    castle: "#b6dbf7",
-    fair: "#dce5f5",
-    neon: "#1f2547",
-    lake: "#64b2ed",
-    mountains: "#b0c3de"
-  };
-
-  const BIOME_MINI = {
-    plaza: "#2b8a5e",
-    snow: "#c8dcf5",
-    forest: "#357a5a",
-    town: "#b85c5c",
-    castle: "#88d4ff",
-    fair: "#e09b4a",
-    neon: "#592c85",
-    lake: "#4594d9",
-    mountains: "#7a91b3"
-  };
-
-  // LRU cache of generated chunks (max 64 chunks kept in RAM!)
-  const chunkCache = new Map();
-  function getChunk(cx, cy) {
-    const key = cx + "," + cy;
-    let ch = chunkCache.get(key);
-    if (ch) return ch;
-    const biome = getBiome(cx, cy);
-    const rng = makeRng(chunkSeed(cx, cy));
-    const x0 = cx * CHUNK, y0 = cy * CHUNK;
-    const objs = [];
-    const drifts = [];
-    const lamps = [];
-    const hasHorizRoad = (cy % 2 === 0);
-    const hasVertRoad = (cx % 2 === 0);
-
-    // Snowdrifts
-    for (let i = 0; i < (biome === "neon" ? 2 : 10); i++) {
-      drifts.push({ x: x0 + rng() * (CHUNK - 60), y: y0 + rng() * (CHUNK - 20), w: 28 + rng() * 58, h: 8 + rng() * 14 });
-    }
-
-    const onRoad = (px, py) => {
-      const lx = px - x0, ly = py - y0;
-      if (hasHorizRoad && Math.abs(ly - 256) < 42) return true;
-      if (hasVertRoad && Math.abs(lx - 256) < 42) return true;
-      return false;
-    };
-
-    if (hasHorizRoad) { lamps.push([x0 + 120, y0 + 216], [x0 + 390, y0 + 216]); }
-    if (hasVertRoad)  { lamps.push([x0 + 216, y0 + 120], [x0 + 216, y0 + 390]); }
-
-    if (biome === "forest") {
-      for (let i = 0; i < 16; i++) {
-        const px = x0 + 30 + rng() * (CHUNK - 60), py = y0 + 50 + rng() * (CHUNK - 70);
-        if (!onRoad(px, py)) objs.push({ t: "pine", x: px, y: py, sc: 0.75 + rng() * 0.65, lit: rng() > 0.78 });
-      }
-    } else if (biome === "snow") {
-      for (let i = 0; i < 6; i++) {
-        const px = x0 + 30 + rng() * (CHUNK - 60), py = y0 + 50 + rng() * (CHUNK - 70);
-        if (!onRoad(px, py)) objs.push({ t: "pine", x: px, y: py, sc: 0.7 + rng() * 0.45, lit: rng() > 0.85 });
-      }
-      if (rng() > 0.65) objs.push({ t: "snowman", x: x0 + 90 + rng() * 320, y: y0 + 90 + rng() * 320 });
-    } else if (biome === "town") {
-      const roofs = ["#9c2d3e", "#2c6b54", "#355d94", "#8c4a2d", "#6e347a"];
-      for (let i = 0; i < 3; i++) {
-        const px = x0 + 50 + i * 155, py = y0 + 70 + (i % 2) * 260;
-        if (!onRoad(px + 50, py + 40)) {
-          objs.push({ t: "house", x: px, y: py, roof: roofs[Math.floor(rng() * roofs.length)], wall: "#64402d" });
-        }
-      }
-      if (rng() > 0.4) objs.push({ t: "pine", x: x0 + 440, y: y0 + 130, sc: 1.0, lit: true });
-    } else if (biome === "neon") {
-      const accents = ["#ea80fc", "#72e8ff", "#4ef28f", "#ffd84a", "#ff5e6c"];
-      for (let i = 0; i < 4; i++) {
-        const px = x0 + 40 + (i % 2) * 260 + rng() * 40;
-        const py = y0 + 60 + Math.floor(i / 2) * 250;
-        if (!onRoad(px + 48, py + 60)) {
-          objs.push({ t: "tower", x: px, y: py, w: 72 + Math.floor(rng() * 34), h: 110 + Math.floor(rng() * 65), acc: accents[Math.floor(rng() * accents.length)], seed: Math.floor(rng() * 9999) });
-        }
-      }
-    } else if (biome === "mountains") {
-      for (let i = 0; i < 5; i++) {
-        const px = x0 + 40 + rng() * (CHUNK - 120), py = y0 + 90 + rng() * (CHUNK - 140);
-        if (!onRoad(px, py)) objs.push({ t: "peak", x: px, y: py, w: 90 + rng() * 70, h: 70 + rng() * 65 });
-      }
-    } else if (biome === "lake") {
-      // Frozen lake patch + shimmer cracks + crystal spire
-      objs.push({ t: "crystal", x: x0 + 140 + rng() * 220, y: y0 + 140 + rng() * 220 });
-    }
-
-    // Center handcrafted overrides
-    if (cx === 0 && cy === 0) {
-      objs.length = 0;
-      objs.push({ t: "gianttree", x: 0, y: 15 });
-    } else if (cx === 2 && cy === -1) {
-      objs.length = 0;
-      objs.push({ t: "castle", x: x0 + 100, y: y0 + 140 });
-    } else if (cx === 0 && cy === 1) {
-      objs.length = 0;
-      objs.push({ t: "stall", x: x0 + 60,  y: y0 + 120, c1: "#d94350", c2: "#fff6dc", label: "МАНДАРИНЫ" });
-      objs.push({ t: "stall", x: x0 + 185, y: y0 + 120, c1: "#2b8a5e", c2: "#ffd84a", label: "ПОДАРКИ" });
-      objs.push({ t: "stall", x: x0 + 310, y: y0 + 120, c1: "#3a7bd5", c2: "#eef6ff", label: "КАКАО" });
-      objs.push({ t: "campfire", x: x0 + 256, y: y0 + 300 });
-    }
-
-    objs.sort((a, b) => a.y - b.y);
-    ch = { cx, cy, x0, y0, biome, objs, drifts, lamps, hasHorizRoad, hasVertRoad };
-    chunkCache.set(key, ch);
-    if (chunkCache.size > 64) chunkCache.delete(chunkCache.keys().next().value);
-    return ch;
-  }
-
   OS.regApp({
     id: "pixelworld",
     name: "Пиксель-Мир",
     icon: "pixelworld",
     category: "Праздник",
-    desc: "БЕСКОНЕЧНЫЙ открытый пиксельный мир без рамок: 6 биомов, города, неон-сити, интерактивная карта, 10 скинов и HEX!",
+    desc: "Логичный 1920×1280 онлайн-мир с твёрдыми стенами, 6 районами, честной 1:1 картой, 10 скинами и HEX!",
     w: 840,
     h: 600,
     render(body) {
@@ -235,13 +225,13 @@
       let myHat = safeGet(STORE_HAT, "santa");
       if (!SKINS.some(s => s.id === myHat)) myHat = "santa";
 
-      let myX = Math.round((Math.random() - 0.5) * 120);
-      let myY = 90 + Math.round((Math.random() - 0.5) * 40);
-      let camX = myX - VIEW_W / 2, camY = myY - VIEW_H / 2;
+      const spawn = findSafePoint(960, 745);
+      let myX = spawn.x, myY = spawn.y;
+      let camX = Math.max(0, Math.min(WORLD_W - VIEW_W, myX - VIEW_W / 2));
+      let camY = Math.max(0, Math.min(WORLD_H - VIEW_H, myY - VIEW_H / 2));
       let targetX = null, targetY = null;
       let turbo = false;
       let mapOpen = false;
-      let mapCamX = 0, mapCamY = 0, mapZoom = 0.08; // world px -> map px
       let myMsg = "", myMsgUntil = 0;
       let myEmote = "", myEmoteUntil = 0;
       let myFacing = 1;
@@ -255,17 +245,17 @@
       try { chatFeed = JSON.parse(safeGet(STORE_CHAT, "[]")) || []; } catch { chatFeed = []; }
 
       const npcs = [
-        { x: -95, y: 38, nick: "Дед Мороз", col: "#d94350", hat: "santa", msg: "", msgUntil: 0, facing: 1 },
-        { x: -900, y: -490, nick: "Эльф Тим", col: "#28a863", hat: "elf", msg: "", msgUntil: 0, facing: 1 },
-        { x: 960, y: -390, nick: "Леди Снег", col: "#72e8ff", hat: "crown", msg: "", msgUntil: 0, facing: -1 },
-        { x: 1850, y: 950, nick: "Кибер-2027", col: "#ea80fc", hat: "robot", msg: "", msgUntil: 0, facing: -1 }
+        { x: 875,  y: 660, nick: "Дед Мороз", col: "#d94350", hat: "santa", msg: "", msgUntil: 0, facing: 1 },
+        { x: 485,  y: 345, nick: "Эльф Тим",  col: "#28a863", hat: "elf",   msg: "", msgUntil: 0, facing: -1 },
+        { x: 1500, y: 365, nick: "Леди Снег", col: "#72e8ff", hat: "crown", msg: "", msgUntil: 0, facing: 1 },
+        { x: 1620, y: 690, nick: "Кибер-2027", col: "#ea80fc", hat: "robot", msg: "", msgUntil: 0, facing: -1 }
       ];
       const NPC_PHRASES = [
-        "Этот мир бесконечен — иди за любую границу! 🚀",
-        "Нажми «🗺 Карта» (или клавишу M), чтобы смотреть весь мир!",
-        "Зажми Shift или кнопку ⚡ для турбо-скорости!",
-        "Найди Неон-Сити, Ледяной Замок и бесконечные города!",
-        "Выбери любой HEX-цвет и один из 10 скинов сверху!"
+        "Стены и дома теперь твёрдые — всё по-честному! ✨",
+        "На катке у замка можно покататься по льду! ⛸",
+        "Кликай по карте — телепортирует в безопасную точку!",
+        "Попробуй 10 скинов и любой HEX-цвет сверху!",
+        "На Ярмарке тёплый костёр — подходи греться! 🔥"
       ];
 
       body.innerHTML = `
@@ -281,25 +271,22 @@
         </div>
 
         <div class="mixer-row" style="padding:3px 8px;background:#111830;border-bottom:2px solid var(--shadow-px);align-items:center">
-          ${LANDMARKS.map(d => `<button type="button" class="px-btn-sm pw-tp" data-x="${d.x}" data-y="${d.y}">${d.label}</button>`).join("")}
-          <button type="button" class="px-btn-sm" id="pwTurboBtn" title="Турбо 3× (или зажми Shift)">⚡ 3×</button>
-          <button type="button" class="px-btn-sm" id="pwMapBtn" style="background:var(--accent);color:#0d1328;font-weight:700" title="Интерактивная карта мира (клавиша M)">🗺 Карта</button>
-          <span id="pwCoords" style="margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--txt-dim)">X:0 Y:0</span>
+          ${DISTRICTS.map(d => `<button type="button" class="px-btn-sm pw-tp" data-x="${d.x}" data-y="${d.y}">${d.label}</button>`).join("")}
+          <button type="button" class="px-btn-sm" id="pwTurboBtn" title="Бег 2× (или Shift)">⚡ 2×</button>
+          <button type="button" class="px-btn-sm" id="pwMapBtn" style="background:var(--accent);color:#0d1328;font-weight:700" title="Карта 1:1 (клавиша M)">🗺 Карта</button>
+          <span id="pwCoords" style="margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--txt-dim)">X:${myX} Y:${myY}</span>
         </div>
 
         <div style="position:relative;flex:1;background:#0a1024;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:230px">
           <canvas id="pwCanvas" width="${VIEW_W}" height="${VIEW_H}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated;cursor:pointer;touch-action:none"></canvas>
-          <canvas id="pwMini" width="132" height="88" title="Кликни — открыть большую карту мира!" style="position:absolute;right:8px;top:8px;border:2px solid var(--accent);background:rgba(10,16,36,0.92);cursor:pointer;image-rendering:pixelated;box-shadow:3px 3px 0 #070a17"></canvas>
+          <canvas id="pwMini" width="150" height="100" title="Карта 1:1 — кликни, чтобы телепортироваться или открыть большую!" style="position:absolute;right:8px;top:8px;border:2px solid var(--accent);background:#182a45;cursor:pointer;image-rendering:pixelated;box-shadow:3px 3px 0 #070a17"></canvas>
 
-          <div id="pwMapOverlay" class="hidden" style="position:absolute;inset:0;background:rgba(6,10,24,0.95);z-index:20;display:flex;flex-direction:column">
-            <div style="display:flex;align-items:center;gap:6px;padding:6px 8px;background:#141d38;border-bottom:2px solid var(--accent)">
-              <b style="color:var(--accent);font-size:12px">🗺 БЕЗГРАНИЧНАЯ КАРТА МИРА (тяни мышью / колёсико = зум / клик = телепорт)</b>
-              <button type="button" class="px-btn-sm" id="pwZmOut">−</button>
-              <button type="button" class="px-btn-sm" id="pwZmIn">+</button>
-              <button type="button" class="px-btn-sm" id="pwMapMe">Ко мне</button>
+          <div id="pwMapOverlay" class="hidden" style="position:absolute;inset:0;background:rgba(6,10,24,0.94);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px">
+            <div style="display:flex;align-items:center;gap:8px;width:100%;max-width:600px;margin-bottom:6px">
+              <b style="color:var(--accent);font-size:12px">🗺 КАРТА 1920×1280 (1:1 — клик = безопасный телепорт)</b>
               <button type="button" class="px-btn-sm" id="pwMapClose" style="margin-left:auto;background:var(--accent-red);color:#fff">✕ Закрыть</button>
             </div>
-            <canvas id="pwBigMap" width="680" height="360" style="flex:1;width:100%;height:100%;cursor:grab;image-rendering:pixelated;touch-action:none"></canvas>
+            <canvas id="pwBigMap" width="600" height="400" style="width:100%;max-width:600px;height:auto;border:3px solid var(--accent);background:#182a45;cursor:crosshair;image-rendering:pixelated"></canvas>
           </div>
 
           <div id="pwPad" style="position:absolute;left:8px;bottom:8px;display:grid;grid-template-columns:repeat(3,30px);gap:3px;opacity:0.78">
@@ -309,8 +296,8 @@
         </div>
 
         <div class="mixer-row" style="padding:3px 8px;background:var(--bg-elev);border-top:2px solid var(--shadow-px);align-items:center">
-          ${["👋","🎉","❤️","❄️","🔥","🍊","🎄","⭐","👑","🚀"].map(em => `<button type="button" class="px-btn-sm pw-em">${em}</button>`).join("")}
-          <span id="pwBiome" style="margin-left:auto;font-size:11px;color:var(--accent)"></span>
+          ${["👋","🎉","❤️","❄️","🔥","🍊","🎄","⭐","👑","⛸"].map(em => `<button type="button" class="px-btn-sm pw-em">${em}</button>`).join("")}
+          <span id="pwZone" style="margin-left:auto;font-size:11px;color:var(--accent)"></span>
         </div>
 
         <div id="pwChatLog" style="max-height:66px;overflow-y:auto;padding:4px 8px;background:#0d1328;border-top:2px solid var(--shadow-px);font-size:12px;line-height:1.35"></div>
@@ -330,7 +317,7 @@
       const bctx = bigMap.getContext("2d");
       const statusEl = body.querySelector("#pwStatus");
       const coordsEl = body.querySelector("#pwCoords");
-      const biomeEl = body.querySelector("#pwBiome");
+      const zoneEl = body.querySelector("#pwZone");
       const chatLogEl = body.querySelector("#pwChatLog");
       const inputEl = body.querySelector("#pwInput");
       const colPick = body.querySelector("#pwColorPick");
@@ -350,15 +337,14 @@
       }
       renderChatLog();
 
-      const snow = Array.from({ length: 80 }, () => ({
+      const snow = Array.from({ length: 70 }, () => ({
         x: Math.random() * VIEW_W, y: Math.random() * VIEW_H,
-        s: Math.random() > 0.72 ? 3 : 2, vy: 0.45 + Math.random() * 0.9, vx: (Math.random() - 0.5) * 0.45
+        s: Math.random() > 0.72 ? 3 : 2, vy: 0.45 + Math.random() * 0.85, vx: (Math.random() - 0.5) * 0.4
       }));
 
-      // Transport: BroadcastChannel + MQTT WebSocket
+      // Transport
       const bc = ("BroadcastChannel" in window) ? new BroadcastChannel("pixel_ny_pixel_world_v1") : null;
       let client = null, onlineMode = "локально";
-
       function updateStatus() { statusEl.textContent = `● ${onlineMode} • Онлайн: ${1 + peers.size}`; }
       function publish(payload) {
         if (bc) { try { bc.postMessage(payload); } catch {} }
@@ -380,21 +366,20 @@
         if (data.t === "bye") { peers.delete(data.id); updateStatus(); return; }
         let p = peers.get(data.id);
         if (!p) {
-          p = { id: data.id, nick: data.nick || "Игрок", col: normHex(data.col), hat: data.hat || "santa", x: data.x || 0, y: data.y || 0, tx: data.x || 0, ty: data.y || 0, facing: 1, msg: "", msgUntil: 0, emote: "", emoteUntil: 0, seen: now };
+          p = { id: data.id, nick: data.nick || "Игрок", col: normHex(data.col), hat: data.hat || "santa", x: data.x || 960, y: data.y || 745, tx: data.x || 960, ty: data.y || 745, facing: 1, msg: "", msgUntil: 0, emote: "", emoteUntil: 0, seen: now };
           peers.set(data.id, p);
         }
         if (data.nick) p.nick = String(data.nick).slice(0, 16);
         if (data.col) p.col = normHex(data.col, p.col);
         if (data.hat && SKINS.some(s => s.id === data.hat)) p.hat = data.hat;
-        if (typeof data.x === "number" && Number.isFinite(data.x)) p.tx = data.x;
-        if (typeof data.y === "number" && Number.isFinite(data.y)) p.ty = data.y;
+        if (typeof data.x === "number") p.tx = Math.max(94, Math.min(WORLD_W - 94, data.x));
+        if (typeof data.y === "number") p.ty = Math.max(104, Math.min(WORLD_H - 68, data.y));
         if (data.facing) p.facing = data.facing;
         p.seen = now;
         if (data.t === "chat" && data.msg) { p.msg = String(data.msg).slice(0, 120); p.msgUntil = now + 6000; pushFeed(p.nick, p.msg); }
         if (data.t === "emote" && data.emote) { p.emote = String(data.emote).slice(0, 4); p.emoteUntil = now + 3000; }
         updateStatus();
       }
-
       if (bc) bc.onmessage = (e) => handleMsg(e.data);
       loadMqtt().then((ok) => {
         if (!alive || !ok || !window.mqtt) { updateStatus(); return; }
@@ -410,55 +395,28 @@
         } catch { onlineMode = "локально"; updateStatus(); }
       });
 
-      // Map Overlay logic (pan, zoom, peek, teleport anywhere!)
+      function teleportSafe(x, y) {
+        const pt = findSafePoint(x, y);
+        myX = pt.x; myY = pt.y;
+        targetX = null; targetY = null;
+        sendState();
+        if (A && A.sfx && A.sfx.magic) A.sfx.magic();
+      }
+
       function toggleMap(open) {
         mapOpen = open !== undefined ? open : !mapOpen;
         mapOv.classList.toggle("hidden", !mapOpen);
-        if (mapOpen) { mapCamX = myX; mapCamY = myY; }
       }
       body.querySelector("#pwMapBtn").onclick = () => toggleMap();
-      mini.onclick = () => toggleMap(true);
       body.querySelector("#pwMapClose").onclick = () => toggleMap(false);
-      body.querySelector("#pwMapMe").onclick = () => { mapCamX = myX; mapCamY = myY; };
-      body.querySelector("#pwZmIn").onclick = () => { mapZoom = Math.min(0.4, mapZoom * 1.45); };
-      body.querySelector("#pwZmOut").onclick = () => { mapZoom = Math.max(0.012, mapZoom / 1.45); };
-
-      let mDrag = false, mMoved = false, mSx = 0, mSy = 0;
-      const mPt = (e) => (e.touches && e.touches[0]) ? e.touches[0] : e;
-      bigMap.addEventListener("mousedown", (e) => { mDrag = true; mMoved = false; mSx = e.clientX; mSy = e.clientY; bigMap.style.cursor = "grabbing"; });
-      bigMap.addEventListener("touchstart", (e) => { const p = mPt(e); mDrag = true; mMoved = false; mSx = p.clientX; mSy = p.clientY; }, { passive: true });
-      const mMove = (e) => {
-        if (!mDrag) return;
-        const p = mPt(e);
-        const dx = p.clientX - mSx, dy = p.clientY - mSy;
-        if (Math.hypot(dx, dy) > 4) mMoved = true;
-        mapCamX -= dx / mapZoom; mapCamY -= dy / mapZoom;
-        mSx = p.clientX; mSy = p.clientY;
-      };
-      const mUp = (e) => {
-        if (!mDrag) return;
-        mDrag = false; bigMap.style.cursor = "grab";
-        if (!mMoved) {
-          const p = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0] : e;
-          const r = bigMap.getBoundingClientRect();
-          const wx = mapCamX + ((((p.clientX - r.left) / r.width) * bigMap.width) - bigMap.width / 2) / mapZoom;
-          const wy = mapCamY + ((((p.clientY - r.top) / r.height) * bigMap.height) - bigMap.height / 2) / mapZoom;
-          myX = Math.round(wx); myY = Math.round(wy);
-          targetX = null; targetY = null;
-          sendState();
-          toggleMap(false);
-          if (A && A.sfx && A.sfx.magic) A.sfx.magic();
-          OS.toast("Телепорт!", `X:${myX} Y:${myY}`);
-        }
-      };
-      window.addEventListener("mousemove", mMove);
-      window.addEventListener("touchmove", mMove, { passive: true });
-      window.addEventListener("mouseup", mUp);
-      window.addEventListener("touchend", mUp);
-      bigMap.addEventListener("wheel", (e) => {
-        e.preventDefault();
-        mapZoom = e.deltaY < 0 ? Math.min(0.4, mapZoom * 1.2) : Math.max(0.012, mapZoom / 1.2);
-      }, { passive: false });
+      mini.onclick = () => toggleMap(true);
+      bigMap.addEventListener("click", (e) => {
+        const r = bigMap.getBoundingClientRect();
+        const wx = ((e.clientX - r.left) / r.width) * WORLD_W;
+        const wy = ((e.clientY - r.top) / r.height) * WORLD_H;
+        teleportSafe(wx, wy);
+        toggleMap(false);
+      });
 
       // Controls
       const keys = new Set();
@@ -480,22 +438,14 @@
         turboBtn.style.background = turbo ? "#ffd84a" : "";
         turboBtn.style.color = turbo ? "#0d1328" : "";
       };
-
       cv.addEventListener("click", (e) => {
         const r = cv.getBoundingClientRect();
         targetX = camX + ((e.clientX - r.left) / r.width) * VIEW_W;
         targetY = camY + ((e.clientY - r.top) / r.height) * VIEW_H;
       });
-
       body.querySelectorAll(".pw-tp").forEach(btn => {
-        btn.onclick = () => {
-          myX = Number(btn.dataset.x); myY = Number(btn.dataset.y);
-          targetX = null; targetY = null;
-          sendState();
-          if (A && A.sfx && A.sfx.magic) A.sfx.magic();
-        };
+        btn.onclick = () => teleportSafe(Number(btn.dataset.x), Number(btn.dataset.y));
       });
-
       body.querySelectorAll("#pwPad button[data-d]").forEach(btn => {
         const map = { up: "arrowup", down: "arrowdown", left: "arrowleft", right: "arrowright" };
         const start = (e) => { e.preventDefault(); keys.add(map[btn.dataset.d]); targetX = null; targetY = null; };
@@ -551,121 +501,68 @@
         n.msgUntil = Date.now() + 5000;
       }, 6500);
 
-      // Object draw routines
-      function drawPine(cx, cy, sc, lit, t) {
+      // Exact 1:1 world map drawer (shared by minimap and big map!)
+      function drawMap(m, w, h, showLabels) {
+        const sx = w / WORLD_W, sy = h / WORLD_H;
+        m.fillStyle = "#cde0f5"; m.fillRect(0, 0, w, h);
+        // Forest border rim
+        m.fillStyle = "#2b6b4d";
+        m.fillRect(0, 0, w, Math.ceil(90 * sy));
+        m.fillRect(0, h - Math.ceil(66 * sy), w, Math.ceil(66 * sy));
+        m.fillRect(0, 0, Math.ceil(90 * sx), h);
+        m.fillRect(w - Math.ceil(90 * sx), 0, Math.ceil(90 * sx), h);
+        // Exact roads
+        m.fillStyle = "#7e93b5";
+        ROADS.forEach(r => m.fillRect(r.x * sx, r.y * sy, r.w * sx, r.h * sy));
+        // Exact lakes
+        m.fillStyle = "#5aaef0";
+        LAKES.forEach(l => m.fillRect(l.x * sx, l.y * sy, l.w * sx, l.h * sy));
+        // Exact houses
+        HOUSES.forEach(hm => { m.fillStyle = hm.roof; m.fillRect(hm.x * sx, hm.y * sy, hm.w * sx, hm.h * sy); });
+        // Castle
+        m.fillStyle = "#4d82ba"; m.fillRect(CASTLE.x * sx, CASTLE.y * sy, CASTLE.w * sx, CASTLE.h * sy);
+        // Towers
+        TOWERS.forEach(tw => { m.fillStyle = tw.acc; m.fillRect(tw.x * sx, tw.y * sy, tw.w * sx, tw.h * sy); });
+        // Stalls
+        STALLS.forEach(st => { m.fillStyle = st.c1; m.fillRect(st.x * sx, st.y * sy, st.w * sx, st.h * sy); });
+        // Giant tree
+        m.fillStyle = "#1f7a4d"; m.fillRect((GIANT_TREE.x - 52) * sx, (GIANT_TREE.y - 40) * sy, 104 * sx, 68 * sy);
+        // Campfire
+        m.fillStyle = "#ff7828"; m.fillRect((CAMPFIRE.x - 16) * sx, (CAMPFIRE.y - 12) * sy, 32 * sx, 24 * sy);
+
+        // Exact camera viewport box
+        m.strokeStyle = "rgba(255,255,255,0.85)"; m.lineWidth = 1;
+        m.strokeRect(camX * sx, camY * sy, VIEW_W * sx, VIEW_H * sy);
+
+        if (showLabels) {
+          m.font = "bold 11px 'Segoe UI', Arial, sans-serif"; m.textAlign = "center";
+          DISTRICTS.forEach(d => {
+            m.fillStyle = "rgba(10,16,36,0.78)";
+            const tw = m.measureText(d.label).width + 8;
+            m.fillRect(d.x * sx - tw / 2, d.y * sy - 16, tw, 14);
+            m.fillStyle = "#ffd84a"; m.fillText(d.label, d.x * sx, d.y * sy - 5);
+          });
+        }
+        // Peers
+        peers.forEach(p => { m.fillStyle = p.col; m.fillRect(p.x * sx - 2, p.y * sy - 2, 5, 5); });
+        // Me
+        m.fillStyle = "#ffd84a"; m.fillRect(myX * sx - 3, myY * sy - 3, 6, 6);
+        m.strokeStyle = "#070a17"; m.lineWidth = 1; m.strokeRect(myX * sx - 3, myY * sy - 3, 6, 6);
+      }
+
+      // Detailed pixel-art drawables
+      function drawPine(p, t) {
+        const { x: cx, y: cy, sc, lit } = p;
         const w = (n) => Math.round(n * sc);
         ctx.fillStyle = "rgba(10,18,40,0.22)"; ctx.fillRect(cx - w(14), cy - 2, w(28), 6);
-        ctx.fillStyle = "#4d2f1d"; ctx.fillRect(cx - w(4), cy - w(8), w(8), w(10));
-        ctx.fillStyle = "#195239"; ctx.fillRect(cx - w(20), cy - w(18), w(40), w(12)); ctx.fillRect(cx - w(15), cy - w(28), w(30), w(12)); ctx.fillRect(cx - w(9), cy - w(38), w(18), w(12));
-        ctx.fillStyle = "#267350"; ctx.fillRect(cx - w(16), cy - w(18), w(32), w(7)); ctx.fillRect(cx - w(11), cy - w(28), w(22), w(7)); ctx.fillRect(cx - w(5), cy - w(38), w(10), w(7));
-        ctx.fillStyle = "#eef6ff"; ctx.fillRect(cx - w(19), cy - w(19), w(38), 3); ctx.fillRect(cx - w(14), cy - w(29), w(28), 3); ctx.fillRect(cx - w(8), cy - w(39), w(16), 3);
+        ctx.fillStyle = "#4d2f1d"; ctx.fillRect(cx - w(5), cy - w(10), w(10), w(12));
+        ctx.fillStyle = "#195239"; ctx.fillRect(cx - w(20), cy - w(20), w(40), w(12)); ctx.fillRect(cx - w(15), cy - w(30), w(30), w(12)); ctx.fillRect(cx - w(9), cy - w(40), w(18), w(12));
+        ctx.fillStyle = "#267350"; ctx.fillRect(cx - w(16), cy - w(20), w(32), w(7)); ctx.fillRect(cx - w(11), cy - w(30), w(22), w(7)); ctx.fillRect(cx - w(5), cy - w(40), w(10), w(7));
+        ctx.fillStyle = "#eef6ff"; ctx.fillRect(cx - w(19), cy - w(21), w(38), 3); ctx.fillRect(cx - w(14), cy - w(31), w(28), 3); ctx.fillRect(cx - w(8), cy - w(41), w(16), 3);
         if (lit) {
           const cols = ["#ffd84a","#ff5e6c","#72e8ff","#4ef28f"];
           ctx.fillStyle = cols[Math.abs(Math.floor(t * 2 + cx)) % cols.length];
-          ctx.fillRect(cx - w(8), cy - w(15), 3, 3); ctx.fillRect(cx + w(6), cy - w(24), 3, 3);
-        }
-      }
-
-      function drawObj(o, t) {
-        if (o.t === "pine") return drawPine(o.x, o.y, o.sc, o.lit, t);
-        if (o.t === "snowman") {
-          ctx.fillStyle = "rgba(10,18,40,0.2)"; ctx.fillRect(o.x - 10, o.y, 20, 5);
-          ctx.fillStyle = "#eef6ff"; ctx.fillRect(o.x - 9, o.y - 16, 18, 16); ctx.fillRect(o.x - 6, o.y - 28, 12, 12);
-          ctx.fillStyle = "#d94350"; ctx.fillRect(o.x - 7, o.y - 17, 14, 3);
-          ctx.fillStyle = "#f29435"; ctx.fillRect(o.x + 1, o.y - 23, 6, 2);
-          ctx.fillStyle = "#262b40"; ctx.fillRect(o.x - 7, o.y - 30, 14, 2); ctx.fillRect(o.x - 5, o.y - 38, 10, 8);
-          return;
-        }
-        if (o.t === "house") {
-          const { x, y, roof, wall } = o;
-          ctx.fillStyle = "rgba(10,18,40,0.26)"; ctx.fillRect(x - 6, y + 66, 118, 10);
-          ctx.fillStyle = "#5c3b36"; ctx.fillRect(x + 76, y - 12, 14, 24);
-          ctx.fillStyle = wall; ctx.fillRect(x, y + 22, 104, 48);
-          ctx.fillStyle = "#3a2115"; ctx.fillRect(x + 44, y + 42, 16, 28);
-          [12, 72].forEach(wx => {
-            ctx.fillStyle = "rgba(255,216,102,0.16)"; ctx.fillRect(x + wx - 3, y + 31, 26, 24);
-            ctx.fillStyle = "#ffe070"; ctx.fillRect(x + wx, y + 34, 20, 18);
-            ctx.fillStyle = "#4d2f1d"; ctx.fillRect(x + wx + 9, y + 34, 2, 18); ctx.fillRect(x + wx, y + 42, 20, 2);
-          });
-          ctx.fillStyle = roof; ctx.fillRect(x - 8, y + 14, 120, 12); ctx.fillRect(x + 4, y + 5, 96, 10);
-          ctx.fillStyle = "#f0f7ff"; ctx.fillRect(x - 8, y + 12, 120, 5); ctx.fillRect(x + 4, y + 3, 96, 4);
-          if (Math.random() < 0.04) smoke.push({ x: x + 83, y: y - 14, vy: -0.45, s: 5, life: 1 });
-          return;
-        }
-        if (o.t === "tower") {
-          ctx.fillStyle = "#182040"; ctx.fillRect(o.x, o.y - o.h + 40, o.w, o.h);
-          ctx.fillStyle = o.acc; ctx.fillRect(o.x, o.y - o.h + 40, o.w, 4); ctx.fillRect(o.x, o.y - o.h + 40, 3, o.h);
-          for (let wy = o.y - o.h + 54; wy < o.y + 30; wy += 16) {
-            for (let wx = o.x + 10; wx < o.x + o.w - 14; wx += 14) {
-              ctx.fillStyle = ((wx + wy + o.seed) % 3 === 0) ? o.acc : ((wx * wy) % 5 === 0 ? "#ffd866" : "#2b3863");
-              ctx.fillRect(wx, wy, 8, 9);
-            }
-          }
-          return;
-        }
-        if (o.t === "peak") {
-          ctx.fillStyle = "#4d678c"; ctx.fillRect(o.x - o.w/2, o.y - o.h/2, o.w, o.h/2);
-          ctx.fillStyle = "#6c8ab5"; ctx.fillRect(o.x - o.w/3, o.y - o.h, o.w*0.66, o.h/2);
-          ctx.fillStyle = "#eef6ff"; ctx.fillRect(o.x - o.w/4, o.y - o.h, o.w/2, o.h*0.35);
-          return;
-        }
-        if (o.t === "crystal") {
-          ctx.fillStyle = "rgba(114,232,255,0.22)"; ctx.fillRect(o.x - 20, o.y - 34, 40, 40);
-          ctx.fillStyle = "#72e8ff"; ctx.fillRect(o.x - 8, o.y - 28, 16, 30);
-          ctx.fillStyle = "#e6faff"; ctx.fillRect(o.x - 4, o.y - 34, 8, 16);
-          return;
-        }
-        if (o.t === "gianttree") {
-          const cx = o.x, cy = o.y;
-          ctx.fillStyle = "rgba(10,18,40,0.34)"; ctx.fillRect(cx - 88, cy - 6, 176, 22);
-          ctx.fillStyle = "#5c341f"; ctx.fillRect(cx - 18, cy - 16, 36, 32);
-          const tiers = [[80,44],[66,42],[50,40],[32,36]];
-          let y = cy - 42;
-          tiers.forEach(([hw, hh], ti) => {
-            ctx.fillStyle = "#165239"; ctx.fillRect(cx - hw, y, hw * 2, hh);
-            ctx.fillStyle = "#1f7350"; ctx.fillRect(cx - hw + 8, y + 2, hw * 2 - 16, hh - 10);
-            ctx.fillStyle = "#2d9669"; ctx.fillRect(cx - hw + 18, y + 4, hw * 2 - 36, Math.round(hh * 0.45));
-            const bCols = ["#ff5e6c","#ffd84a","#72e8ff","#ea80fc","#4ef28f","#fff"];
-            for (let bx = -hw + 12; bx <= hw - 12; bx += 18) {
-              const by = y + Math.round(hh * 0.55 + Math.sin(bx * 0.12) * 6);
-              ctx.fillStyle = bCols[Math.abs(Math.floor(t * 2.5 + bx + ti)) % bCols.length];
-              ctx.fillRect(cx + bx - 3, by - 3, 6, 6);
-            }
-            y -= hh - 10;
-          });
-          ctx.fillStyle = "rgba(255,224,102,0.24)"; ctx.fillRect(cx - 30, y - 24, 60, 60);
-          ctx.fillStyle = "#ffd84a"; ctx.fillRect(cx - 6, y - 10, 12, 32); ctx.fillRect(cx - 16, y, 32, 12);
-          ctx.fillStyle = "#fff8cc"; ctx.fillRect(cx - 4, y - 4, 8, 20); ctx.fillRect(cx - 10, y + 2, 20, 8);
-          [[-52,8,22,18,"#d94350","#ffd84a"],[-26,12,18,14,"#3a7bd5","#fff"],[14,10,24,16,"#2b9e63","#ff5e6c"],[42,8,20,18,"#9c4dcc","#ffd84a"]].forEach(([gx, gy, gw, gh, c1, c2]) => {
-            ctx.fillStyle = c1; ctx.fillRect(cx + gx, cy + gy, gw, gh);
-            ctx.fillStyle = c2; ctx.fillRect(cx + gx + Math.floor(gw / 2) - 2, cy + gy, 4, gh); ctx.fillRect(cx + gx, cy + gy + Math.floor(gh / 2) - 2, gw, 4);
-          });
-          return;
-        }
-        if (o.t === "castle") {
-          const { x, y } = o;
-          ctx.fillStyle = "#5d96cc"; ctx.fillRect(x, y, 56, 160); ctx.fillRect(x + 224, y, 56, 160);
-          ctx.fillStyle = "#4d82ba"; ctx.fillRect(x + 48, y - 24, 184, 184);
-          ctx.fillStyle = "#76b0e6"; ctx.fillRect(x + 62, y - 24, 40, 184);
-          ctx.fillStyle = "#bce4ff"; ctx.fillRect(x + 126, y - 96, 28, 74);
-          ctx.fillStyle = "#fff"; ctx.fillRect(x + 136, y - 122, 8, 28);
-          ctx.fillStyle = "#162d54"; ctx.fillRect(x + 114, y + 92, 52, 68);
-          ctx.fillStyle = "#72e8ff"; ctx.fillRect(x + 118, y + 96, 44, 6);
-          return;
-        }
-        if (o.t === "stall") {
-          ctx.fillStyle = "#6e462f"; ctx.fillRect(o.x, o.y + 30, 90, 18);
-          for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 === 0 ? o.c1 : o.c2; ctx.fillRect(o.x - 4 + i * 16, o.y, 16, 18); }
-          ctx.font = "bold 8px 'Segoe UI', Arial, sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#fff";
-          ctx.fillText(o.label, o.x + 45, o.y + 42);
-          return;
-        }
-        if (o.t === "campfire") {
-          ctx.fillStyle = "rgba(255,140,50,0.22)"; ctx.fillRect(o.x - 38, o.y - 28, 76, 52);
-          ctx.fillStyle = "#6d7fa3"; ctx.fillRect(o.x - 18, o.y - 2, 36, 10);
-          const fh = 16 + Math.round(Math.sin(t * 15) * 4);
-          ctx.fillStyle = "#ff6d24"; ctx.fillRect(o.x - 8, o.y - fh - 2, 16, fh);
-          ctx.fillStyle = "#ffe866"; ctx.fillRect(o.x - 4, o.y - fh + 3, 8, fh - 4);
+          ctx.fillRect(cx - w(8), cy - w(16), 3, 3); ctx.fillRect(cx + w(6), cy - w(26), 3, 3);
         }
       }
 
@@ -730,55 +627,119 @@
         }
       }
 
-      function renderRadar(targetCtx, w, h, centerX, centerY, zoom, drawLabels) {
-        targetCtx.fillStyle = "#0d162e"; targetCtx.fillRect(0, 0, w, h);
-        const cxMin = Math.floor((centerX - w / 2 / zoom) / CHUNK);
-        const cxMax = Math.floor((centerX + w / 2 / zoom) / CHUNK);
-        const cyMin = Math.floor((centerY - h / 2 / zoom) / CHUNK);
-        const cyMax = Math.floor((centerY + h / 2 / zoom) / CHUNK);
-        const cw = Math.ceil(CHUNK * zoom);
+      // Build static render list items sorted by base Y for authentic 2.5D depth
+      function drawWorldObjects(t, chars) {
+        const list = [];
+        HOUSES.forEach(h => list.push({ y: h.y + h.h, draw: () => {
+          const { x, y, w, h: hh, roof, wall } = h;
+          ctx.fillStyle = "rgba(10,18,40,0.28)"; ctx.fillRect(x - 6, y + hh - 2, w + 12, 10);
+          ctx.fillStyle = "#5c3b36"; ctx.fillRect(x + w - 30, y - 14, 16, 26);
+          ctx.fillStyle = wall; ctx.fillRect(x, y + 24, w, hh - 24);
+          ctx.fillStyle = shadeHex(wall, -18);
+          for (let wy = y + 30; wy < y + hh - 2; wy += 8) ctx.fillRect(x, wy, w, 2);
+          ctx.fillStyle = "#3a2115"; ctx.fillRect(x + Math.floor(w/2) - 9, y + hh - 30, 18, 30);
+          ctx.fillStyle = "#ffd84a"; ctx.fillRect(x + Math.floor(w/2) + 5, y + hh - 15, 3, 3);
+          [14, w - 36].forEach(wx => {
+            ctx.fillStyle = "rgba(255,216,102,0.16)"; ctx.fillRect(x + wx - 3, y + 33, 28, 25);
+            ctx.fillStyle = "#ffe070"; ctx.fillRect(x + wx, y + 36, 22, 19);
+            ctx.fillStyle = "#4d2f1d"; ctx.fillRect(x + wx + 10, y + 36, 2, 19); ctx.fillRect(x + wx, y + 45, 22, 2);
+          });
+          ctx.fillStyle = roof; ctx.fillRect(x - 8, y + 14, w + 16, 13); ctx.fillRect(x + 4, y + 4, w - 8, 12);
+          ctx.fillStyle = "#f0f7ff"; ctx.fillRect(x - 8, y + 12, w + 16, 5); ctx.fillRect(x + 4, y + 2, w - 8, 4);
+          if (Math.random() < 0.04) smoke.push({ x: x + w - 22, y: y - 16, vy: -0.45, s: 5, life: 1 });
+        }}));
 
-        if (cw >= 3) {
-          for (let cy = cyMin; cy <= cyMax; cy++) {
-            for (let cx = cxMin; cx <= cxMax; cx++) {
-              const sx = Math.floor((cx * CHUNK - centerX) * zoom + w / 2);
-              const sy = Math.floor((cy * CHUNK - centerY) * zoom + h / 2);
-              targetCtx.fillStyle = BIOME_MINI[getBiome(cx, cy)] || "#355078";
-              targetCtx.fillRect(sx, sy, cw + 1, cw + 1);
-              if (cy % 2 === 0 && cw >= 8) { targetCtx.fillStyle = "rgba(255,255,255,0.18)"; targetCtx.fillRect(sx, sy + Math.floor(cw / 2), cw, Math.max(1, Math.floor(cw * 0.08))); }
-              if (cx % 2 === 0 && cw >= 8) { targetCtx.fillStyle = "rgba(255,255,255,0.18)"; targetCtx.fillRect(sx + Math.floor(cw / 2), sy, Math.max(1, Math.floor(cw * 0.08)), cw); }
+        list.push({ y: CASTLE.y + CASTLE.h, draw: () => {
+          const { x, y, w, h } = CASTLE;
+          ctx.fillStyle = "rgba(18,40,78,0.28)"; ctx.fillRect(x - 10, y + h - 4, w + 20, 14);
+          ctx.fillStyle = "#5d96cc"; ctx.fillRect(x, y + 26, 54, h - 26); ctx.fillRect(x + w - 54, y + 26, 54, h - 26);
+          ctx.fillStyle = "#4d82ba"; ctx.fillRect(x + 46, y + 4, w - 92, h - 4);
+          ctx.fillStyle = "#76b0e6"; ctx.fillRect(x + 60, y + 4, 38, h - 4);
+          ctx.fillStyle = "#bce4ff"; ctx.fillRect(x + 124, y - 54, 32, 60);
+          ctx.fillStyle = "#fff"; ctx.fillRect(x + 136, y - 78, 8, 26);
+          ctx.fillStyle = "#162d54"; ctx.fillRect(x + 114, y + h - 64, 52, 64);
+          ctx.fillStyle = "#72e8ff"; ctx.fillRect(x + 118, y + h - 60, 44, 6);
+          [[76, 52],[184, 52],[130, 42]].forEach(([wx, wy]) => {
+            ctx.fillStyle = Math.sin(t * 2 + wx) > 0 ? "#a8f0ff" : "#ffe89e";
+            ctx.fillRect(x + wx, y + wy, 20, 30);
+          });
+        }});
+
+        TOWERS.forEach(tw => list.push({ y: tw.y + tw.h, draw: () => {
+          ctx.fillStyle = "#182040"; ctx.fillRect(tw.x, tw.y, tw.w, tw.h);
+          ctx.fillStyle = tw.acc; ctx.fillRect(tw.x, tw.y, tw.w, 4); ctx.fillRect(tw.x, tw.y, 3, tw.h);
+          for (let wy = tw.y + 14; wy < tw.y + tw.h - 14; wy += 16) {
+            for (let wx = tw.x + 10; wx < tw.x + tw.w - 14; wx += 14) {
+              ctx.fillStyle = ((wx + wy) % 3 === 0) ? tw.acc : ((wx * wy) % 5 === 0 ? "#ffd866" : "#2b3863");
+              ctx.fillRect(wx, wy, 8, 9);
             }
           }
-        }
-        LANDMARKS.forEach(lm => {
-          const sx = Math.round((lm.x - centerX) * zoom + w / 2);
-          const sy = Math.round((lm.y - centerY) * zoom + h / 2);
-          if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) return;
-          targetCtx.fillStyle = lm.col; targetCtx.fillRect(sx - 3, sy - 3, 6, 6);
-          if (drawLabels) {
-            targetCtx.font = "bold 10px 'Segoe UI', Arial, sans-serif";
-            targetCtx.textAlign = "center"; targetCtx.fillStyle = "#fff";
-            targetCtx.fillText(lm.label, sx, sy - 6);
-          }
-        });
-        peers.forEach(p => {
-          const sx = Math.round((p.x - centerX) * zoom + w / 2);
-          const sy = Math.round((p.y - centerY) * zoom + h / 2);
-          targetCtx.fillStyle = p.col; targetCtx.fillRect(sx - 2, sy - 2, 5, 5);
-        });
-        // Me
-        const mx = Math.round((myX - centerX) * zoom + w / 2);
-        const my = Math.round((myY - centerY) * zoom + h / 2);
-        targetCtx.fillStyle = "#ffd84a"; targetCtx.fillRect(mx - 3, my - 3, 7, 7);
-        targetCtx.strokeStyle = "#070a17"; targetCtx.lineWidth = 1; targetCtx.strokeRect(mx - 3, my - 3, 7, 7);
+        }}));
+
+        STALLS.forEach(st => list.push({ y: st.y + st.h, draw: () => {
+          ctx.fillStyle = "#6e462f"; ctx.fillRect(st.x, st.y + 24, st.w, 24);
+          for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 === 0 ? st.c1 : st.c2; ctx.fillRect(st.x - 2 + i * 16, st.y, 16, 18); }
+          ctx.font = "bold 8px 'Segoe UI', Arial, sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#fff6dc";
+          ctx.fillText(st.label, st.x + st.w / 2, st.y + 39);
+        }}));
+
+        list.push({ y: GIANT_TREE.y + 18, draw: () => {
+          const cx = GIANT_TREE.x, cy = GIANT_TREE.y;
+          ctx.fillStyle = "rgba(10,18,40,0.34)"; ctx.fillRect(cx - 84, cy - 4, 168, 22);
+          ctx.fillStyle = "#5c341f"; ctx.fillRect(cx - 18, cy - 16, 36, 32);
+          const tiers = [[78,44],[64,42],[48,40],[30,36]];
+          let y = cy - 42;
+          tiers.forEach(([hw, hh], ti) => {
+            ctx.fillStyle = "#165239"; ctx.fillRect(cx - hw, y, hw * 2, hh);
+            ctx.fillStyle = "#1f7350"; ctx.fillRect(cx - hw + 8, y + 2, hw * 2 - 16, hh - 10);
+            ctx.fillStyle = "#2d9669"; ctx.fillRect(cx - hw + 18, y + 4, hw * 2 - 36, Math.round(hh * 0.45));
+            const bCols = ["#ff5e6c","#ffd84a","#72e8ff","#ea80fc","#4ef28f","#fff"];
+            for (let bx = -hw + 12; bx <= hw - 12; bx += 18) {
+              const by = y + Math.round(hh * 0.55 + Math.sin(bx * 0.12) * 6);
+              ctx.fillStyle = bCols[Math.abs(Math.floor(t * 2.5 + bx + ti)) % bCols.length];
+              ctx.fillRect(cx + bx - 3, by - 3, 6, 6);
+            }
+            y -= hh - 10;
+          });
+          ctx.fillStyle = "rgba(255,224,102,0.24)"; ctx.fillRect(cx - 28, y - 22, 56, 56);
+          ctx.fillStyle = "#ffd84a"; ctx.fillRect(cx - 6, y - 10, 12, 32); ctx.fillRect(cx - 16, y, 32, 12);
+          ctx.fillStyle = "#fff8cc"; ctx.fillRect(cx - 4, y - 4, 8, 20); ctx.fillRect(cx - 10, y + 2, 20, 8);
+          [[-50,6,22,18,"#d94350","#ffd84a"],[-26,10,18,14,"#3a7bd5","#fff"],[12,8,24,16,"#2b9e63","#ff5e6c"],[40,6,20,18,"#9c4dcc","#ffd84a"]].forEach(([gx, gy, gw, gh, c1, c2]) => {
+            ctx.fillStyle = c1; ctx.fillRect(cx + gx, cy + gy, gw, gh);
+            ctx.fillStyle = c2; ctx.fillRect(cx + gx + Math.floor(gw / 2) - 2, cy + gy, 4, gh); ctx.fillRect(cx + gx, cy + gy + Math.floor(gh / 2) - 2, gw, 4);
+          });
+        }});
+
+        list.push({ y: CAMPFIRE.y + 8, draw: () => {
+          const { x: fx, y: fy } = CAMPFIRE;
+          ctx.fillStyle = "rgba(255,140,50,0.22)"; ctx.fillRect(fx - 38, fy - 26, 76, 50);
+          ctx.fillStyle = "#6d7fa3"; ctx.fillRect(fx - 20, fy - 10, 40, 18);
+          const fh = 16 + Math.round(Math.sin(t * 15) * 4);
+          ctx.fillStyle = "#ff6d24"; ctx.fillRect(fx - 8, fy - fh, 16, fh);
+          ctx.fillStyle = "#ffe866"; ctx.fillRect(fx - 4, fy - fh + 4, 8, fh - 4);
+        }});
+
+        SNOWMEN.forEach(s => list.push({ y: s.y, draw: () => {
+          ctx.fillStyle = "rgba(10,18,40,0.2)"; ctx.fillRect(s.x - 10, s.y - 2, 20, 5);
+          ctx.fillStyle = "#eef6ff"; ctx.fillRect(s.x - 9, s.y - 16, 18, 16); ctx.fillRect(s.x - 6, s.y - 28, 12, 12);
+          ctx.fillStyle = "#d94350"; ctx.fillRect(s.x - 7, s.y - 17, 14, 3);
+          ctx.fillStyle = "#f29435"; ctx.fillRect(s.x + 1, s.y - 23, 6, 2);
+          ctx.fillStyle = "#262b40"; ctx.fillRect(s.x - 7, s.y - 30, 14, 2); ctx.fillRect(s.x - 5, s.y - 38, 10, 8);
+        }}));
+
+        PINES.forEach(p => list.push({ y: p.y, draw: () => drawPine(p, t) }));
+        chars.forEach(c => list.push({ y: c.y, draw: () => drawCharacter(c, t, !!c.isMe) }));
+
+        list.sort((a, b) => a.y - b.y).forEach(it => it.draw());
       }
 
       let raf = 0;
       const loop = (nowMs) => {
         if (!alive) return;
         const t = nowMs * 0.001;
-        const spd = (turbo || keys.has("shift")) ? 9.6 : 3.4;
-        let moving = false;
+        const onIce = LAKES.some(l => myX >= l.x && myX <= l.x + l.w && myY >= l.y && myY <= l.y + l.h);
+        const spd = ((turbo || keys.has("shift")) ? 6.0 : 3.2) * (onIce ? 1.35 : 1);
+        let moving = false, stepX = 0, stepY = 0;
 
         if (!mapOpen) {
           let dx = 0, dy = 0;
@@ -788,35 +749,44 @@
           if (keys.has("d") || keys.has("arrowright")) dx += 1;
           if (dx || dy) {
             const len = Math.hypot(dx, dy);
-            myX += (dx / len) * spd; myY += (dy / len) * spd;
+            stepX = (dx / len) * spd; stepY = (dy / len) * spd;
             if (dx !== 0) myFacing = dx > 0 ? 1 : -1;
-            moving = true;
           } else if (targetX !== null && targetY !== null) {
             const tx = targetX - myX, ty = targetY - myY;
             const dist = Math.hypot(tx, ty);
             if (dist > 5) {
-              myX += (tx / dist) * spd; myY += (ty / dist) * spd;
+              stepX = (tx / dist) * spd; stepY = (ty / dist) * spd;
               if (Math.abs(tx) > 1) myFacing = tx > 0 ? 1 : -1;
-              moving = true;
             } else { targetX = null; targetY = null; }
           }
         }
-        // ZERO WORLD BORDERS! Go as far as you want!
+
+        // Solid AABB axis-sliding movement!
+        if (stepX !== 0 || stepY !== 0) {
+          const prevX = myX, prevY = myY;
+          if (!hitsAny(myX + stepX, myY)) myX += stepX;
+          if (!hitsAny(myX, myY + stepY)) myY += stepY;
+          moving = (myX !== prevX || myY !== prevY);
+          if (!moving) { targetX = null; targetY = null; }
+        }
+
         if (moving) {
-          if (nowMs - lastFoot > 110) {
+          if (nowMs - lastFoot > 120) {
             lastFoot = nowMs;
             footprints.push({ x: myX, y: myY, life: 1 });
-            if (footprints.length > 70) footprints.shift();
+            if (footprints.length > 60) footprints.shift();
           }
           if (nowMs - myWalk > 85) { myWalk = nowMs; sendState(); }
         }
 
-        // Smooth camera follows you infinitely everywhere!
-        camX += (myX - VIEW_W / 2 - camX) * 0.16;
-        camY += (myY - VIEW_H / 2 - camY) * 0.16;
-        const curCx = Math.floor(myX / CHUNK), curCy = Math.floor(myY / CHUNK);
+        // Smooth bounded camera
+        const wantX = Math.max(0, Math.min(WORLD_W - VIEW_W, myX - VIEW_W / 2));
+        const wantY = Math.max(0, Math.min(WORLD_H - VIEW_H, myY - VIEW_H / 2));
+        camX += (wantX - camX) * 0.16;
+        camY += (wantY - camY) * 0.16;
         coordsEl.textContent = `X:${Math.round(myX)} Y:${Math.round(myY)}`;
-        biomeEl.textContent = `Биом: ${getBiome(curCx, curCy)} • чанк (${curCx},${curCy})`;
+        const near = DISTRICTS.reduce((best, d) => Math.hypot(d.x - myX, d.y - myY) < Math.hypot(best.x - myX, best.y - myY) ? d : best);
+        zoneEl.textContent = onIce ? "⛸ На льду (быстрее!)" : near.label;
 
         peers.forEach(p => {
           const px = p.tx - p.x, py = p.ty - p.y;
@@ -824,64 +794,54 @@
           p.x += px * 0.22; p.y += py * 0.22;
         });
 
-        // Visible chunks (O(1) — always only 4..9 chunks rendered!)
-        const xMinC = Math.floor(camX / CHUNK), xMaxC = Math.floor((camX + VIEW_W) / CHUNK);
-        const yMinC = Math.floor(camY / CHUNK), yMaxC = Math.floor((camY + VIEW_H) / CHUNK);
-        const visObjs = [];
-
         ctx.save();
         ctx.translate(-Math.round(camX), -Math.round(camY));
 
-        for (let cy = yMinC; cy <= yMaxC; cy++) {
-          for (let cx = xMinC; cx <= xMaxC; cx++) {
-            const ch = getChunk(cx, cy);
-            ctx.fillStyle = BIOME_COLOR[ch.biome] || "#d8e7fa";
-            ctx.fillRect(ch.x0, ch.y0, CHUNK + 1, CHUNK + 1);
-            // Drifts / texture
-            if (ch.biome === "neon") {
-              ctx.fillStyle = "rgba(114,232,255,0.08)";
-              for (let g = 0; g < CHUNK; g += 64) { ctx.fillRect(ch.x0 + g, ch.y0, 2, CHUNK); ctx.fillRect(ch.x0, ch.y0 + g, CHUNK, 2); }
-            } else {
-              ctx.fillStyle = ch.biome === "lake" ? "#a8dfff" : "rgba(255,255,255,0.45)";
-              ch.drifts.forEach(d => ctx.fillRect(d.x, d.y, d.w, d.h));
-            }
-            // Roads
-            ctx.fillStyle = ch.biome === "neon" ? "#2e3559" : "#8a9ebf";
-            if (ch.hasHorizRoad) ctx.fillRect(ch.x0, ch.y0 + 228, CHUNK, 56);
-            if (ch.hasVertRoad)  ctx.fillRect(ch.x0 + 228, ch.y0, 56, CHUNK);
-            ctx.fillStyle = ch.biome === "neon" ? "#ffd84a" : "#a5b7d4";
-            if (ch.hasHorizRoad) ctx.fillRect(ch.x0, ch.y0 + 254, CHUNK, ch.biome === "neon" ? 3 : 10);
-            if (ch.hasVertRoad)  ctx.fillRect(ch.x0 + 254, ch.y0, ch.biome === "neon" ? 3 : 10, CHUNK);
-            // Lamps
-            ch.lamps.forEach(([lx, ly]) => {
-              ctx.fillStyle = "#26304a"; ctx.fillRect(lx - 2, ly - 32, 4, 32);
-              ctx.fillStyle = "rgba(255,220,105,0.22)"; ctx.fillRect(lx - 14, ly - 44, 28, 26);
-              ctx.fillStyle = "#ffe87a"; ctx.fillRect(lx - 4, ly - 36, 8, 8);
-            });
-            ch.objs.forEach(o => visObjs.push(o));
-          }
-        }
+        // Snow ground
+        ctx.fillStyle = "#d8e7fa"; ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        // Subtle wooden perimeter fence inside forest border
+        ctx.strokeStyle = "#6e462f"; ctx.lineWidth = 4;
+        ctx.strokeRect(86, 94, WORLD_W - 172, WORLD_H - 154);
+
+        // Roads (exact same array as minimap!)
+        ROADS.forEach(r => {
+          ctx.fillStyle = "#8a9ebf"; ctx.fillRect(r.x, r.y, r.w, r.h);
+          ctx.fillStyle = "#a5b7d4"; ctx.fillRect(r.x + 8, r.y + 8, r.w - 16, r.h - 16);
+        });
+
+        // Skateable frozen lakes
+        LAKES.forEach(l => {
+          ctx.fillStyle = "#6bb5eb"; ctx.fillRect(l.x, l.y, l.w, l.h);
+          ctx.fillStyle = "#92ccf5"; ctx.fillRect(l.x + 12, l.y + 12, l.w - 24, l.h - 24);
+          ctx.fillStyle = "#dff4ff";
+          ctx.fillRect(l.x + 28 + Math.round(Math.sin(t) * 6), l.y + 42, 48, 6);
+          ctx.fillRect(l.x + l.w - 92, l.y + l.h - 48, 52, 6);
+        });
 
         // Footprints
         for (let i = footprints.length - 1; i >= 0; i--) {
-          const fp = footprints[i]; fp.life -= 0.008;
+          const fp = footprints[i]; fp.life -= 0.009;
           if (fp.life <= 0) { footprints.splice(i, 1); continue; }
-          ctx.fillStyle = `rgba(90,120,170,${fp.life * 0.5})`;
+          ctx.fillStyle = `rgba(95,125,175,${fp.life * 0.5})`;
           ctx.fillRect(Math.round(fp.x - 4), Math.round(fp.y - 2), 3, 2);
           ctx.fillRect(Math.round(fp.x + 2), Math.round(fp.y - 1), 3, 2);
         }
 
-        visObjs.sort((a, b) => a.y - b.y).forEach(o => drawObj(o, t));
+        // Streetlamps
+        LAMPS.forEach(([lx, ly]) => {
+          ctx.fillStyle = "#26304a"; ctx.fillRect(lx - 2, ly - 34, 4, 34);
+          ctx.fillStyle = "rgba(255,220,105,0.2)"; ctx.fillRect(lx - 14, ly - 46, 28, 26);
+          ctx.fillStyle = "#ffe87a"; ctx.fillRect(lx - 4, ly - 38, 8, 8);
+        });
 
-        // Depth-sorted characters (NPCs + Peers + Me)
-        const all = [
-          ...npcs.filter(n => Math.abs(n.x - myX) < VIEW_W && Math.abs(n.y - myY) < VIEW_H),
+        const chars = [
+          ...npcs,
           ...Array.from(peers.values()),
           { id: myId, nick: myNick, col: myCol, hat: myHat, x: myX, y: myY, facing: myFacing, moving, msg: myMsg, msgUntil: myMsgUntil, emote: myEmote, emoteUntil: myEmoteUntil, isMe: true }
-        ].sort((a, b) => a.y - b.y);
-        all.forEach(p => drawCharacter(p, t, !!p.isMe));
+        ];
+        drawWorldObjects(t, chars);
 
-        // Smoke particles
+        // Chimney smoke
         for (let i = smoke.length - 1; i >= 0; i--) {
           const s = smoke[i]; s.y += s.vy; s.s += 0.08; s.life -= 0.015;
           if (s.life <= 0) { smoke.splice(i, 1); continue; }
@@ -900,9 +860,8 @@
           ctx.fillRect(Math.round(s.x), Math.round(s.y), s.s, s.s);
         });
 
-        // Live radar minimap (always follows your position!)
-        renderRadar(mctx, 132, 88, myX, myY, 0.032, false);
-        if (mapOpen) renderRadar(bctx, bigMap.width, bigMap.height, mapCamX, mapCamY, mapZoom, true);
+        drawMap(mctx, 150, 100, false);
+        if (mapOpen) drawMap(bctx, bigMap.width, bigMap.height, true);
 
         raf = requestAnimationFrame(loop);
       };
@@ -916,10 +875,6 @@
         clearInterval(hb); clearInterval(npcTimer);
         window.removeEventListener("keydown", onKeyDown);
         window.removeEventListener("keyup", onKeyUp);
-        window.removeEventListener("mousemove", mMove);
-        window.removeEventListener("touchmove", mMove);
-        window.removeEventListener("mouseup", mUp);
-        window.removeEventListener("touchend", mUp);
         publish({ t: "bye", id: myId });
         if (bc) bc.close();
         if (client) { try { client.end(true); } catch {} }
