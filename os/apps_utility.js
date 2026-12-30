@@ -1,0 +1,505 @@
+/* ============================================================================
+   os/apps_utility.js — Apps 27..50 (CMD 1000, Explorer, Notepad, Utilities,
+   Social, Lifestyle, Weather, World, Shop, 100 Features Center & Settings)
+   ============================================================================ */
+(function () {
+  const OS = window.NYOS;
+  const A = window.NYAudio;
+  const PA = window.NYPixelArt;
+  const reg = (def) => OS.regApp(def);
+
+  // 27. FLAGSHIP: cmd.exe (1000 unique commands preserved intact!)
+  reg({
+    id: "cmd", name: "cmd.exe (1000)", icon: "cmd", category: "Система",
+    desc: "Полноценная консоль Windows cmd с 1000 уникальными новогодними командами!",
+    w: 840, h: 520,
+    render(body) {
+      const mount = document.getElementById("cmdShellMount");
+      if (mount) {
+        mount.classList.remove("hidden");
+        body.appendChild(mount);
+        body.classList.add("cmd-host-body");
+        if (window.NYEngine) {
+          setTimeout(() => { window.NYFX && window.NYFX.resize(); window.NYEngine.focusInput(); }, 40);
+        }
+      }
+      return () => {
+        const park = document.getElementById("cmdParking");
+        if (mount && park) {
+          mount.classList.add("hidden");
+          park.appendChild(mount);
+        }
+      };
+    }
+  });
+
+  // 28. Проводник Файлов
+  reg({
+    id: "explorer", name: "Проводник", icon: "explorer", category: "Система",
+    desc: "Графический проводник по виртуальным новогодним папкам", w: 600, h: 410,
+    render(body) {
+      const V = window.NYVFS;
+      const draw = () => {
+        const items = V.list() || [];
+        body.innerHTML = `<div class="app-toolbar"><button class="px-btn" id="exUp">⬆ Наверх</button><span class="game-stat">${V.getCwd()}</span></div>
+          <div class="explorer-split"><div class="ex-list" id="exList"></div><pre class="ex-preview" id="exPrev">Выбери файл для просмотра...</pre></div>`;
+        body.querySelector("#exUp").onclick = () => { V.cd(".."); draw(); };
+        const l = body.querySelector("#exList");
+        items.forEach(it => {
+          const b = document.createElement("button"); b.className = "ex-item";
+          b.textContent = (it.type === "dir" ? "📁 " : "📄 ") + it.name;
+          b.onclick = () => {
+            if (it.type === "dir") { V.cd(it.name); draw(); }
+            else { const r = V.read(it.name); body.querySelector("#exPrev").textContent = r.ok ? r.content : r.error; }
+          };
+          l.appendChild(b);
+        });
+      };
+      draw();
+    }
+  });
+
+  // 29. Блокнот
+  reg({
+    id: "notepad", name: "Блокнот", icon: "notepad", category: "Утилиты",
+    desc: "Текстовый редактор с автосохранением и скачиванием .txt", w: 520, h: 380,
+    render(body) {
+      body.innerHTML = `<div class="app-toolbar"><button class="px-btn accent" id="npDl">Скачать .txt</button><button class="px-btn" id="npClr">Очистить</button></div>
+        <textarea id="npTa" class="px-textarea">${OS.esc(OS.state.notepadText)}</textarea>`;
+      const ta = body.querySelector("#npTa");
+      ta.oninput = () => { OS.state.notepadText = ta.value; OS.save(); };
+      body.querySelector("#npClr").onclick = () => { ta.value = ""; OS.state.notepadText = ""; OS.save(); };
+      body.querySelector("#npDl").onclick = () => {
+        const a = document.createElement("a"); a.download = "newyear-2027.txt";
+        a.href = URL.createObjectURL(new Blob([ta.value], { type: "text/plain" })); a.click();
+      };
+    }
+  });
+
+  // 30. Стикеры
+  reg({
+    id: "sticky", name: "Стикеры", icon: "sticky", category: "Утилиты",
+    desc: "Создавай цветные стикеры прямо на рабочем столе!", w: 360, h: 260,
+    render(body) {
+      body.innerHTML = `<div class="app-pad"><p>Добавь новый стикер прямо на обои рабочего стола:</p>
+        <input id="stTx" class="px-input" value="Купить мандарины 🍊" style="width:100%;margin-bottom:8px"/>
+        <div class="mixer-row">
+          <button class="px-btn" data-c="#f7dc72">Жёлтый</button>
+          <button class="px-btn" data-c="#9bf0c2">Мята</button>
+          <button class="px-btn" data-c="#ffadc6">Розовый</button>
+          <button class="px-btn" data-c="#9bd9ff">Небо</button>
+        </div></div>`;
+      body.querySelectorAll("[data-c]").forEach(b => b.onclick = () => {
+        OS.spawnSticky(body.querySelector("#stTx").value, b.dataset.c); OS.toast("Стикер добавлен на рабочий стол!");
+      });
+    }
+  });
+
+  // 31. Список дел и привычек
+  reg({
+    id: "todo", name: "Дела и Привычки", icon: "todo", category: "Утилиты",
+    desc: "Чек-лист задач и привычек на 2027 год с наградой XP", w: 430, h: 410,
+    render(body) {
+      const draw = () => {
+        body.innerHTML = `<div class="app-pad"><div class="app-form-row"><input id="tdIn" class="px-input" placeholder="Новое дело..."/><button class="px-btn accent" id="tdAdd">+</button></div><div id="tdList" class="col-btns"></div></div>`;
+        const l = body.querySelector("#tdList");
+        OS.state.todos.forEach((t, i) => {
+          const row = document.createElement("div"); row.className = "todo-row" + (t.done ? " done" : "");
+          row.innerHTML = `<label><input type="checkbox" ${t.done ? "checked" : ""}> ${OS.esc(t.text)}</label><button class="px-btn-sm">×</button>`;
+          row.querySelector("input").onchange = () => { t.done = !t.done; OS.save(); if (t.done && window.NYEngine) window.NYEngine.grantXP(10); draw(); };
+          row.querySelector("button").onclick = () => { OS.state.todos.splice(i, 1); OS.save(); draw(); };
+          l.appendChild(row);
+        });
+        body.querySelector("#tdAdd").onclick = () => { const v = body.querySelector("#tdIn").value.trim(); if (v) { OS.state.todos.push({ text: v, done: false }); OS.save(); draw(); } };
+      };
+      draw();
+    }
+  });
+
+  // 32. Калькулятор
+  reg({
+    id: "calc", name: "Калькулятор", icon: "calc", category: "Утилиты",
+    desc: "Классический пиксельный калькулятор", w: 290, h: 360,
+    render(body) {
+      let expr = "";
+      body.innerHTML = `<div class="app-pad"><div id="clDisp" class="calc-disp">0</div><div class="calc-grid" id="clG"></div></div>`;
+      const keys = ["7","8","9","/","4","5","6","*","1","2","3","-","0",".","=","+","C"];
+      keys.forEach(k => {
+        const b = document.createElement("button"); b.className = "px-btn"; b.textContent = k;
+        b.onclick = () => {
+          if (k === "C") expr = "";
+          else if (k === "=") { try { expr = String(Function(`"use strict";return (${expr || 0})`)()); } catch { expr = "ERR"; } }
+          else expr += k;
+          body.querySelector("#clDisp").textContent = expr || "0";
+        };
+        body.querySelector("#clG").appendChild(b);
+      });
+    }
+  });
+
+  // 33. Калькулятор Оливье
+  reg({
+    id: "olivier", name: "Кальк. Оливье", icon: "olivier", category: "Праздник",
+    desc: "Точный расчёт ингредиентов на любое число гостей!", w: 410, h: 360,
+    render(body) {
+      body.innerHTML = `<div class="app-pad"><label class="px-label">Гостей: <b id="olN">6</b><input id="olR" type="range" min="1" max="30" value="6"/></label><div id="olOut" class="card-info"></div></div>`;
+      const upd = () => {
+        const g = Number(body.querySelector("#olR").value);
+        body.querySelector("#olN").textContent = g;
+        body.querySelector("#olOut").innerHTML = `🥔 Картофель: <b>${g} шт.</b><br>🥕 Морковь: <b>${Math.ceil(g*0.5)} шт.</b><br>🥚 Яйца: <b>${g} шт.</b><br>🥒 Огурцы: <b>${Math.ceil(g*0.8)} шт.</b><br>🍖 Колбаса/курица: <b>${g*75} г</b><br>🟢 Горошек: <b>${Math.ceil(g/5)} бан.</b><br>🥄 Майонез: <b>${g*35} г</b>`;
+      };
+      body.querySelector("#olR").oninput = upd; upd();
+    }
+  });
+
+  // 34. Тайный Санта
+  reg({
+    id: "secretsanta", name: "Тайный Санта", icon: "secretsanta", category: "Праздник",
+    desc: "Распредели друзей в пары для обмена подарками!", w: 440, h: 380,
+    render(body) {
+      body.innerHTML = `<div class="app-pad"><p>Имена через запятую:</p><textarea id="ssIn" class="px-textarea" style="height:80px">Аня, Макс, Дима, Катя, Саша</textarea>
+        <button class="px-btn accent" id="ssGo" style="margin:8px 0">Распределить пары!</button><div id="ssOut" class="card-info"></div></div>`;
+      body.querySelector("#ssGo").onclick = () => {
+        const list = body.querySelector("#ssIn").value.split(",").map(s => s.trim()).filter(Boolean);
+        if (list.length < 2) return;
+        const sh = list.slice().sort(() => Math.random() - 0.5);
+        body.querySelector("#ssOut").innerHTML = sh.map((p, i) => `🎁 <b>${OS.esc(p)}</b> → дарит → <b>${OS.esc(sh[(i+1)%sh.length])}</b>`).join("<br>");
+        A.sfx.sleighBells();
+      };
+    }
+  });
+
+  // 35. Часы и Таймер 2027
+  reg({
+    id: "clock", name: "Часы и Таймер", icon: "clock", category: "Утилиты",
+    desc: "Цифровые часы, отсчёт до 2027 года и быстрый таймер!", w: 420, h: 310,
+    render(body) {
+      body.innerHTML = `<div class="app-pad center-col"><div id="ckNow" class="pixel-counter">00:00:00</div><div id="ckCd" class="app-status">До 2027: ...</div>
+        <div class="mixer-row"><button class="px-btn" id="ck5">Таймер 5с</button><button class="px-btn" id="ck30">30с</button><button class="px-btn" id="ck60">60с</button></div><div id="ckTm" class="app-status"></div></div>`;
+      const iv = setInterval(() => {
+        body.querySelector("#ckNow").textContent = new Date().toTimeString().slice(0, 8);
+        if (window.NYEngine) body.querySelector("#ckCd").textContent = "До 2027: " + window.NYEngine.timeTo2027();
+      }, 500);
+      let tiv;
+      const run = (s) => { clearInterval(tiv); let l = s; body.querySelector("#ckTm").textContent = `⏱ ${l}с`; tiv = setInterval(() => { l--; body.querySelector("#ckTm").textContent = l > 0 ? `⏱ ${l}с` : "⏰ ГОТОВО!"; if (l <= 0) { clearInterval(tiv); A.sfx.chime(); OS.toast("Таймер завершён!"); } }, 1000); };
+      body.querySelector("#ck5").onclick = () => run(5); body.querySelector("#ck30").onclick = () => run(30); body.querySelector("#ck60").onclick = () => run(60);
+      return () => { clearInterval(iv); clearInterval(tiv); };
+    }
+  });
+
+  // 36. Чат с Дедом Морозом
+  reg({
+    id: "chat", name: "Чат с Сантой", icon: "chat", category: "Праздник",
+    desc: "Поболтай с Дедом Морозом прямо на рабочем столе!", w: 460, h: 410,
+    render(body) {
+      const replies = ["Хо-хо-хо! Отличная мысль! Записал в список хороших ребят!", "Олени одобряют! Передавай привет мандаринам!", "Главное в 2027 — беречь себя и чаще улыбаться!", "Я уже проверяю мешок с подарками! ✨", "Оливье само себя не доест, но ты молодец!"];
+      body.innerHTML = `<div class="chat-box" id="chLog"><div class="ch-msg bot">🎅 Хо-хо-хо! Я Дед Мороз! Как твоё настроение?</div></div>
+        <div class="app-form-row"><input id="chIn" class="px-input" placeholder="Напиши сообщение..."/><button class="px-btn accent" id="chSend">►</button></div>`;
+      const send = () => {
+        const v = body.querySelector("#chIn").value.trim(); if (!v) return;
+        const log = body.querySelector("#chLog");
+        log.innerHTML += `<div class="ch-msg me">${OS.esc(v)}</div>`; body.querySelector("#chIn").value = "";
+        setTimeout(() => { log.innerHTML += `<div class="ch-msg bot">🎅 ${replies[Math.floor(Math.random()*replies.length)]}</div>`; log.scrollTop = log.scrollHeight; A.sfx.tick(); }, 450);
+      };
+      body.querySelector("#chSend").onclick = send;
+      body.querySelector("#chIn").onkeydown = (e) => { if (e.key === "Enter") send(); };
+    }
+  });
+
+  // 37. Вишлист 2027
+  reg({
+    id: "wishlist", name: "Вишлист 2027", icon: "wishlist", category: "Праздник",
+    desc: "Список желаний и подарков на Новый год", w: 450, h: 400,
+    render(body) {
+      const draw = () => {
+        body.innerHTML = `<div class="app-pad"><div class="app-form-row"><input id="wlT" class="px-input" placeholder="Подарок..."/><input id="wlP" class="px-input" style="max-width:100px" placeholder="Цена"/><button class="px-btn accent" id="wlAdd">+</button></div><div id="wlL" class="col-btns"></div></div>`;
+        OS.state.wishlist.forEach((w, i) => {
+          const r = document.createElement("div"); r.className = "todo-row" + (w.done ? " done" : "");
+          r.innerHTML = `<label><input type="checkbox" ${w.done ? "checked" : ""}> ${OS.esc(w.title)} <span class="fg-e">${OS.esc(w.price || "")}</span></label><button class="px-btn-sm">×</button>`;
+          r.querySelector("input").onchange = () => { w.done = !w.done; OS.save(); draw(); };
+          r.querySelector("button").onclick = () => { OS.state.wishlist.splice(i, 1); OS.save(); draw(); };
+          body.querySelector("#wlL").appendChild(r);
+        });
+        body.querySelector("#wlAdd").onclick = () => { const t = body.querySelector("#wlT").value.trim(); if (t) { OS.state.wishlist.push({ title: t, price: body.querySelector("#wlP").value.trim(), done: false }); OS.save(); draw(); } };
+      };
+      draw();
+    }
+  });
+
+  // 38. Капсула времени
+  reg({
+    id: "capsule", name: "Капсула Времени", icon: "capsule", category: "Праздник",
+    desc: "Запечатай письмо самому себе в 2028 год!", w: 460, h: 350,
+    render(body) {
+      const cap = window.NYEngine && window.NYEngine.state.capsule;
+      body.innerHTML = `<div class="app-pad"><p>${cap ? `🔒 Запечатано ${cap.date}: «${OS.esc(cap.text)}»` : "Напиши послание себе будущему:"}</p>
+        <textarea id="cpTa" class="px-textarea" style="height:140px" placeholder="Привет, я из конца 2027! Надеюсь..."></textarea>
+        <button class="px-btn accent" id="cpSave" style="margin-top:8px">🔒 Запечатать в 2028</button></div>`;
+      body.querySelector("#cpSave").onclick = () => {
+        const t = body.querySelector("#cpTa").value.trim(); if (!t || !window.NYEngine) return;
+        window.NYEngine.state.capsule = { text: t, date: new Date().toLocaleDateString("ru-RU") };
+        window.NYEngine.saveState(); OS.toast("Капсула запечатана!", "Откроешь в 2028!"); A.sfx.magic();
+      };
+    }
+  });
+
+  // 39. Бинго 2026-2027
+  reg({
+    id: "bingo", name: "Бинго 2026", icon: "bingo", category: "Праздник",
+    desc: "Отмечай, что ты успел сделать в этом году!", w: 460, h: 420,
+    render(body) {
+      const cells = ["Сделал проект","Выспался","Купил мандарины","Смеялся до слёз","Помог другу","Встретил снег","Попил какао","Закрыл задачу","Нарядил ёлку","Посмотрел фильм","Помечтал","Послушал музыку","Поел оливье","Вышел погулять","Открыл 10 прил.","Собрал команду"];
+      body.innerHTML = `<div class="app-pad"><div id="bgSt" class="app-status">Отмечено: ${OS.state.bingoChecked.length}/16</div><div class="bingo-grid" id="bgG"></div></div>`;
+      cells.forEach((txt, i) => {
+        const b = document.createElement("button"); b.className = "bingo-cell" + (OS.state.bingoChecked.includes(i) ? " on" : ""); b.textContent = txt;
+        b.onclick = () => {
+          if (OS.state.bingoChecked.includes(i)) OS.state.bingoChecked = OS.state.bingoChecked.filter(x => x !== i);
+          else { OS.state.bingoChecked.push(i); A.sfx.coin(); }
+          OS.save(); b.classList.toggle("on");
+          body.querySelector("#bgSt").textContent = `Отмечено: ${OS.state.bingoChecked.length}/16`;
+        };
+        body.querySelector("#bgG").appendChild(b);
+      });
+    }
+  });
+
+  // 40. Wrapped 2026
+  reg({
+    id: "wrapped", name: "Wrapped 2026", icon: "wrapped", category: "Праздник",
+    desc: "Красивые слайды твоих итогов года в стиле Spotify Wrapped!", w: 440, h: 360,
+    render(body) {
+      const E = window.NYEngine;
+      const slides = [
+        { bg: "#2e1a47", t: "ТВОЙ 2026", s: "Маленький итог большого года ✨" },
+        { bg: "#14382a", t: `${OS.state.openedApps.length} / 50`, s: "Столько приложений ты уже открыл!" },
+        { bg: "#4a1c28", t: `${E ? E.state.discovered.length : 0} / 1000`, s: "Уникальных команд cmd запущено!" },
+        { bg: "#172d4d", t: `${OS.state.usedFeatures.length} / 100`, s: "Новых функций ОС протестировано!" },
+        { bg: "#4d3812", t: "УРОВЕНЬ " + (E ? E.getLevel() : 1), s: "В 2027 году будет ещё круче! 🚀" }
+      ];
+      let i = 0;
+      const draw = () => {
+        const s = slides[i];
+        body.innerHTML = `<div class="wrap-slide" style="background:${s.bg}"><div class="wrap-big">${s.t}</div><div class="wrap-sub">${s.s}</div>
+          <div class="mixer-row"><button class="px-btn" id="wP">←</button><span class="game-stat">${i+1}/${slides.length}</span><button class="px-btn accent" id="wN">→</button></div></div>`;
+        body.querySelector("#wP").onclick = () => { i = (i - 1 + slides.length) % slides.length; draw(); };
+        body.querySelector("#wN").onclick = () => { i = (i + 1) % slides.length; draw(); A.sfx.tick(); };
+      };
+      draw();
+    }
+  });
+
+  // 41. Гороскоп и Таро 2027
+  reg({
+    id: "tarot", name: "Таро & Гороскоп", icon: "tarot", category: "Праздник",
+    desc: "Вытяни 3 карты Таро и узнай прогноз для своего знака на 2027!", w: 500, h: 380,
+    render(body) {
+      const cards = [["Звезда","Вдохновение и новые мечты"],["Солнце","Яркий успех и тепло"],["Колесо","Удачные перемены"],["Маг","Всё получится само собой"],["Мир","Гармония и путешествия"]];
+      body.innerHTML = `<div class="app-pad center-col"><div class="tarot-row" id="trRow"><button class="tarot-card">?</button><button class="tarot-card">?</button><button class="tarot-card">?</button></div>
+        <div id="trMsg" class="app-status">Кликни по карте, чтобы открыть судьбу на 2027!</div></div>`;
+      body.querySelectorAll(".tarot-card").forEach(c => c.onclick = () => {
+        const p = cards[Math.floor(Math.random() * cards.length)];
+        c.classList.add("open"); c.innerHTML = `<b>${p[0]}</b>`; body.querySelector("#trMsg").textContent = `${p[0]}: ${p[1]}`; A.sfx.magic();
+      });
+    }
+  });
+
+  // 42. Шар Судьбы & Печеньки
+  reg({
+    id: "oracle", name: "Шар Судьбы", icon: "oracle", category: "Праздник",
+    desc: "Задай вопрос волшебному шару 8 или разломи печеньку с предсказанием!", w: 420, h: 370,
+    render(body) {
+      const ans = ["Определённо да!","Без сомнений!","Звёзды улыбаются!","Спроси после оливье","Удача уже рядом","Действуй смело!"];
+      body.innerHTML = `<div class="app-pad center-col"><input id="orIn" class="px-input" style="width:100%" placeholder="Задай вопрос..."/>
+        <button class="magic-ball" id="orBall">8</button><div id="orOut" class="app-status">Нажми на шар!</div></div>`;
+      body.querySelector("#orBall").onclick = () => {
+        const r = ans[Math.floor(Math.random() * ans.length)];
+        body.querySelector("#orOut").textContent = "🔮 " + r; A.sfx.magic();
+      };
+    }
+  });
+
+  // 43. Книга Рецептов
+  reg({
+    id: "recipes", name: "Книга Рецептов", icon: "recipes", category: "Праздник",
+    desc: "Праздничные блюда, салаты, десерты и зимние напитки!", w: 500, h: 400,
+    render(body) {
+      const list = [
+        ["Оливье", "Картофель, морковь, яйца, солёные огурцы, колбаса/курица, горошек, майонез."],
+        ["Селёдка под шубой", "Сельдь → лук → картофель → морковь → свёкла (+майонез между слоями)."],
+        ["Глинтвейн б/а", "Вишнёвый сок, апельсин, корица, гвоздика, мёд. Не кипятить!"],
+        ["Имбирное печенье", "Мука, масло, мёд, имбирь, корица. 180°C на 10 минут."],
+        ["Бутерброды с икрой", "Багет + сливочное масло + красная икра + укроп."],
+        ["Рассол 1 января", "Достать банку, сделать глоток — HP +100%."]
+      ];
+      body.innerHTML = `<div class="app-pad"><div id="rcL" class="col-btns"></div></div>`;
+      list.forEach(([t, d]) => { const c = document.createElement("div"); c.className = "card-info"; c.innerHTML = `<b>🍽 ${t}</b><br>${d}`; body.querySelector("#rcL").appendChild(c); });
+    }
+  });
+
+  // 44. Кинотеатр и Плейлист
+  reg({
+    id: "cinema", name: "Кино & Плейлист", icon: "cinema", category: "Уют",
+    desc: "Рандомайзер новогодних фильмов, мультиков и треков на вечер!", w: 460, h: 360,
+    render(body) {
+      const movies = ["Один дома (1990)","Клаус (2019)","Отпуск по обмену","Гарри Поттер 1","Ирония судьбы","Реальная любовь","Полярный экспресс","Эльф (2003)","Зима в Простоквашино"];
+      body.innerHTML = `<div class="app-pad center-col"><div id="cnOut" class="pixel-counter" style="font-size:18px;text-align:center">${movies[0]}</div>
+        <button class="px-btn accent" id="cnRnd">🎲 Случайный фильм</button>
+        <div class="card-info" style="width:100%;margin-top:10px">🎵 <b>Плейлист:</b><br>• Frank Sinatra — Let It Snow<br>• Wham! — Last Christmas<br>• ABBA — Happy New Year</div></div>`;
+      body.querySelector("#cnRnd").onclick = () => { body.querySelector("#cnOut").textContent = "🎬 " + movies[Math.floor(Math.random() * movies.length)]; A.sfx.tick(); };
+    }
+  });
+
+  // 45. Карта Мира (часовые пояса)
+  reg({
+    id: "world", name: "Новый год в мире", icon: "world", category: "Праздник",
+    desc: "Где прямо сейчас ближе всего полночь 2027!", w: 480, h: 380,
+    render(body) {
+      const cities = [["Камчатка",12],["Владивосток",10],["Иркутск",8],["Москва",3],["Париж",1],["Лондон",0],["Нью-Йорк",-5],["Токио",9]];
+      const upd = () => {
+        const utc = Date.now() + new Date().getTimezoneOffset() * 60000;
+        body.innerHTML = `<div class="app-pad"><div class="col-btns">${cities.map(([c, o]) => {
+          const d = new Date(utc + o * 3600000);
+          return `<div class="todo-row"><span>🌍 ${c} (UTC${o>=0?"+"+o:o})</span><b class="fg-e">${d.toTimeString().slice(0,5)}</b></div>`;
+        }).join("")}</div></div>`;
+      };
+      upd(); const iv = setInterval(upd, 10000); return () => clearInterval(iv);
+    }
+  });
+
+  // 46. Погода в Лапландии
+  reg({
+    id: "weather", name: "Погода", icon: "weather", category: "Уют",
+    desc: "Прогноз из резиденции Деда Мороза!", w: 380, h: 310,
+    render(body) {
+      body.innerHTML = `<div class="app-pad center-col"><div style="font-size:48px">🌨</div><div class="pixel-counter">-11°C</div>
+        <div class="app-status">Лапландия • Пушистый снег</div>
+        <div class="card-info" style="width:100%">Сугробы: 84 см<br>Ветер: 4 м/с северный<br>Вероятность мандаринов: 100%</div></div>`;
+    }
+  });
+
+  // 47. Бюджет Подарков
+  reg({
+    id: "budget", name: "Бюджет подарков", icon: "budget", category: "Утилиты",
+    desc: "Учёт покупок и лимит трат на новогодние подарки!", w: 460, h: 400,
+    render(body) {
+      const draw = () => {
+        const spent = OS.state.giftsBudget.items.reduce((s, x) => s + Number(x.cost || 0), 0);
+        const pct = Math.min(100, Math.round((spent / Math.max(1, OS.state.giftsBudget.limit)) * 100));
+        body.innerHTML = `<div class="app-pad"><div class="app-status">Потрачено: ${spent} / ${OS.state.giftsBudget.limit} ₽ (${pct}%)</div>
+          <div class="px-bar"><div class="px-bar-fill" style="width:${pct}%"></div></div>
+          <div class="app-form-row" style="margin-top:10px"><input id="bgW" class="px-input" placeholder="Кому"/><input id="bgG" class="px-input" placeholder="Подарок"/><input id="bgC" class="px-input" style="max-width:85px" placeholder="₽"/><button class="px-btn accent" id="bgAdd">+</button></div>
+          <div id="bgL" class="col-btns"></div></div>`;
+        OS.state.giftsBudget.items.forEach((it, i) => {
+          const r = document.createElement("div"); r.className = "todo-row";
+          r.innerHTML = `<span>${OS.esc(it.who)} — ${OS.esc(it.gift)} (<b>${it.cost} ₽</b>)</span><button class="px-btn-sm">×</button>`;
+          r.querySelector("button").onclick = () => { OS.state.giftsBudget.items.splice(i, 1); OS.save(); draw(); };
+          body.querySelector("#bgL").appendChild(r);
+        });
+        body.querySelector("#bgAdd").onclick = () => {
+          const w = body.querySelector("#bgW").value.trim(), g = body.querySelector("#bgG").value.trim(), c = parseInt(body.querySelector("#bgC").value, 10) || 0;
+          if (w && g) { OS.state.giftsBudget.items.push({ who: w, gift: g, cost: c }); OS.save(); draw(); }
+        };
+      };
+      draw();
+    }
+  });
+
+  // 48. Магазин Эльфа
+  reg({
+    id: "shop", name: "Магазин Эльфа", icon: "shop", category: "Праздник",
+    desc: "Покупай обои, гирлянды и награды за мандарины 🍊!", w: 460, h: 370,
+    render(body) {
+      const E = window.NYEngine;
+      const items = [
+        ["Золотая гирлянда", 30, () => { OS.buildGarland("warm"); OS.toast("Гирлянда обновлена!"); }],
+        ["Неоновая гирлянда", 40, () => { OS.buildGarland("neon"); OS.toast("Неон включён!"); }],
+        ["Сцена: Салют", 50, () => { OS.state.scene = "fireworks"; OS.save(); OS.applyPreferences(); }],
+        ["Сцена: Замок", 60, () => { OS.state.scene = "icecastle"; OS.save(); OS.applyPreferences(); }]
+      ];
+      body.innerHTML = `<div class="app-pad"><div id="shBal" class="app-status">Баланс: ${E ? E.state.coins : 100} 🍊</div><div id="shL" class="col-btns"></div></div>`;
+      items.forEach(([n, p, fn]) => {
+        const b = document.createElement("button"); b.className = "px-btn"; b.textContent = `${n} — ${p} 🍊`;
+        b.onclick = () => {
+          if (E && E.state.coins >= p) { E.state.coins -= p; E.saveState(); fn(); A.sfx.coin(); body.querySelector("#shBal").textContent = `Баланс: ${E.state.coins} 🍊`; }
+          else OS.toast("Мало мандаринов!", "Поиграй в игры или введи motherlode в cmd", "err");
+        };
+        body.querySelector("#shL").appendChild(b);
+      });
+    }
+  });
+
+  // 49. ЦЕНТР 100 НОВЫХ ФУНКЦИЙ!
+  reg({
+    id: "features", name: "100 Функций", icon: "features", category: "Система",
+    desc: "Интерактивный каталог всех 100 новых функций ОС — кликай и включай!", w: 720, h: 500,
+    render(body) {
+      body.innerHTML = `<div class="app-toolbar"><input id="ftQ" class="px-input" placeholder="Поиск по 100 функциям..."/><select id="ftCat" class="px-select"><option value="all">Все категории (100)</option></select><span id="ftCnt" class="game-stat">0/100</span></div>
+        <div class="feat-grid" id="ftGrid"></div>`;
+      const cats = [...new Set(OS.featureOrder.map(id => OS.features.get(id).category))];
+      const sel = body.querySelector("#ftCat");
+      cats.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); });
+      const draw = () => {
+        const q = body.querySelector("#ftQ").value.trim().toLowerCase(), ct = sel.value;
+        const grid = body.querySelector("#ftGrid"); grid.innerHTML = "";
+        body.querySelector("#ftCnt").textContent = `Использовано: ${OS.state.usedFeatures.length}/${OS.featureOrder.length}`;
+        OS.featureOrder.map(id => OS.features.get(id)).filter(f => (ct === "all" || f.category === ct) && (!q || f.name.toLowerCase().includes(q) || f.desc.toLowerCase().includes(q))).forEach(f => {
+          const card = document.createElement("button"); card.type = "button";
+          card.className = "feat-card" + (OS.state.usedFeatures.includes(f.id) ? " used" : "");
+          card.innerHTML = `<div class="feat-cat">${OS.esc(f.category)}</div><div class="feat-name">${OS.esc(f.name)}</div><div class="feat-desc">${OS.esc(f.desc)}</div>`;
+          card.onclick = () => { OS.runFeature(f.id); draw(); };
+          grid.appendChild(card);
+        });
+      };
+      body.querySelector("#ftQ").oninput = draw; sel.onchange = draw; draw();
+    }
+  });
+
+  // 50. Настройки & О системе
+  reg({
+    id: "settings", name: "Настройки", icon: "settings", category: "Система",
+    desc: "Обои (8 сцен), темы, размер иконок, эффекты и сброс ОС", w: 540, h: 460,
+    render(body) {
+      body.innerHTML = `<div class="app-pad">
+        <h3>Живые пиксельные обои</h3>
+        <div class="mixer-row" id="stScenes"></div>
+        <h3>Оформление</h3>
+        <div class="mixer-row">
+          <button class="px-btn" id="stTh1">Twilight</button>
+          <button class="px-btn" id="stTh2">Berry</button>
+          <button class="px-btn" id="stTh3">Pine</button>
+          <button class="px-btn" id="stTh4">Ice</button>
+          <button class="px-btn" id="stGar">Гирлянда</button>
+          <button class="px-btn" id="stCrt">CRT</button>
+          <button class="px-btn" id="stWid">Виджеты</button>
+        </div>
+        <h3>Иконки и окна</h3>
+        <div class="mixer-row">
+          <button class="px-btn" id="stSz">Размер иконок: ${OS.state.iconSize}</button>
+          <button class="px-btn" id="stTile">Плиткой</button>
+          <button class="px-btn" id="stCasc">Каскадом</button>
+          <button class="px-btn" id="stPos">Панель верх/низ</button>
+        </div>
+        <label class="px-label">Прозрачность окон: <input type="range" id="stOp" min="70" max="100" value="${OS.state.windowOpacity}"/></label>
+        <div class="mixer-row" style="margin-top:12px"><button class="px-btn" id="stReset">Сбросить настройки ОС</button></div>
+      </div>`;
+      const scBox = body.querySelector("#stScenes");
+      PA.SCENES.forEach(s => {
+        const b = document.createElement("button"); b.className = "px-btn" + (OS.state.scene === s.id ? " active" : ""); b.textContent = s.name;
+        b.onclick = () => { OS.state.scene = s.id; OS.save(); OS.applyPreferences(); OS.toast("Обои изменены", s.name); };
+        scBox.appendChild(b);
+      });
+      ["twilight","berry","pine","ice"].forEach((th, i) => {
+        body.querySelector("#stTh" + (i + 1)).onclick = () => { OS.state.theme = th; OS.save(); OS.applyPreferences(); };
+      });
+      body.querySelector("#stGar").onclick = () => { OS.state.showGarland = !OS.state.showGarland; OS.save(); OS.applyPreferences(); };
+      body.querySelector("#stCrt").onclick = () => { OS.state.showCRT = !OS.state.showCRT; OS.save(); OS.applyPreferences(); };
+      body.querySelector("#stWid").onclick = () => { OS.state.showWidgets = !OS.state.showWidgets; OS.save(); OS.applyPreferences(); };
+      body.querySelector("#stSz").onclick = (e) => { OS.state.iconSize = OS.state.iconSize === "sm" ? "md" : OS.state.iconSize === "md" ? "lg" : "sm"; e.target.textContent = "Размер иконок: " + OS.state.iconSize; OS.save(); OS.applyPreferences(); };
+      body.querySelector("#stTile").onclick = OS.tileWindows;
+      body.querySelector("#stCasc").onclick = OS.cascadeWindows;
+      body.querySelector("#stPos").onclick = () => { OS.state.taskbarPos = OS.state.taskbarPos === "top" ? "bottom" : "top"; OS.save(); OS.applyPreferences(); };
+      body.querySelector("#stOp").oninput = (e) => { OS.state.windowOpacity = Number(e.target.value); OS.save(); OS.applyPreferences(); };
+      body.querySelector("#stReset").onclick = () => OS.resetOS();
+    }
+  });
+})();

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>★ Pixel Village OS 2027 — 50 Приложений • 100 Функций • 1000 Команд ★</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect x='1' y='1' width='14' height='14' fill='%23151c33' stroke='%23ffd866' stroke-width='1'/%3E%3Crect x='7' y='3' width='2' height='2' fill='%23ffd866'/%3E%3Crect x='5' y='5' width='6' height='3' fill='%234ef28f'/%3E%3Crect x='3' y='8' width='10' height='4' fill='%23287556'/%3E%3Crect x='6' y='12' width='4' height='2' fill='%2370442f'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="twilight">
+  <!-- Full-viewport High-Craft 16-bit Animated Pixel Winter Village Desktop -->
+  <div id="desktop" class="desktop">
+    <canvas id="wpCanvas" class="wp-canvas" aria-hidden="true"></canvas>
+
+    <!-- Soft top fairy-light garland -->
+    <div id="osGarland" class="os-garland" aria-hidden="true"></div>
+
+    <!-- Clean Category Filter Bar -->
+    <nav class="desk-topbar" aria-label="Категории приложений">
+      <div class="desk-brand">★ PIXEL OS 2027</div>
+      <div class="desk-filters">
+        <button type="button" class="desk-filter-btn active" data-cat="all">Все (50)</button>
+        <button type="button" class="desk-filter-btn" data-cat="Творчество">Творчество</button>
+        <button type="button" class="desk-filter-btn" data-cat="Игры">Игры</button>
+        <button type="button" class="desk-filter-btn" data-cat="Музыка">Музыка</button>
+        <button type="button" class="desk-filter-btn" data-cat="Праздник">Праздник</button>
+        <button type="button" class="desk-filter-btn" data-cat="Утилиты">Утилиты</button>
+        <button type="button" class="desk-filter-btn" data-cat="Уют">Уют</button>
+        <button type="button" class="desk-filter-btn" data-cat="Система">Система</button>
+      </div>
+    </nav>
+
+    <!-- 50 Handcrafted Pixel-Art Desktop App Icons -->
+    <main id="desktopGrid" class="desktop-grid size-md" aria-label="Рабочий стол — 50 приложений"></main>
+
+    <!-- Right-side Floating Widgets Dock -->
+    <aside id="widgetDock" class="widget-dock" aria-label="Виджеты">
+      <div class="os-widget">
+        <div class="w-head">★ ДО 2027 ГОДА</div>
+        <div id="wCountdown" class="w-big">--:--:--</div>
+      </div>
+      <div class="os-widget">
+        <div class="w-head">❄ ПРОГРЕСС</div>
+        <div id="wStats" class="w-sub">0/50 прил. • 0/100 ф. • 100 🍊</div>
+      </div>
+      <div class="os-widget">
+        <div class="w-head">► БЫСТРЫЙ ЗАПУСК</div>
+        <div class="w-btns">
+          <button type="button" class="px-btn accent" id="wBtnCmd">cmd (1000)</button>
+          <button type="button" class="px-btn" id="wBtnFeat">100 функций</button>
+          <button type="button" class="px-btn" id="wBtnSalute">Салют</button>
+          <button type="button" class="px-btn" id="wBtnRadio">Радио FM</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Multi-Window Layer -->
+    <div id="windowLayer" class="window-layer"></div>
+
+    <!-- Subtle CRT Scanline overlay -->
+    <div id="osCrt" class="os-crt" aria-hidden="true"></div>
+
+    <!-- Start Menu -->
+    <div id="startMenu" class="start-menu hidden" role="menu">
+      <div class="sm-head">
+        <div>
+          <div class="sm-brand">★ PIXEL VILLAGE OS 2027</div>
+          <div id="smProfileStats" class="sm-sub">Ур. 1 • 50 прил. • 100 функц. • 1000 cmd</div>
+        </div>
+      </div>
+      <div class="sm-search-wrap">
+        <input id="startSearch" type="text" placeholder="Поиск среди 50 приложений..." autocomplete="off" />
+      </div>
+      <div id="startCats" class="sm-cats"></div>
+      <div id="startList" class="sm-list"></div>
+    </div>
+
+    <!-- Spotlight Quick Launcher (Ctrl+K) -->
+    <div id="spotlight" class="spotlight hidden" role="dialog" aria-label="Быстрый поиск">
+      <div class="spot-box">
+        <div class="spot-head">
+          <span>⌕ ПОИСК: 50 прил. + 100 функций + 1000 команд</span>
+          <button type="button" id="spotClose" class="px-btn-sm">×</button>
+        </div>
+        <input id="spotInput" type="text" placeholder="Введи: snake, обои, оливье, салют..." autocomplete="off" />
+        <div id="spotResults" class="spot-results"></div>
+      </div>
+    </div>
+
+    <!-- Right-Click Desktop Context Menu -->
+    <div id="ctxMenu" class="ctx-menu hidden" role="menu">
+      <button type="button" data-ctx="nextScene">◈ Следующие обои (8 сцен)</button>
+      <button type="button" data-ctx="sizeToggle">□ Размер иконок</button>
+      <button type="button" data-ctx="sortName">↓ Сортировать по имени</button>
+      <button type="button" data-ctx="sortCat">↓ Сортировать по категории</button>
+      <div class="ctx-sep"></div>
+      <button type="button" data-ctx="newSticky">+ Новый стикер</button>
+      <button type="button" data-ctx="widgets">▤ Виджеты вкл/выкл</button>
+      <button type="button" data-ctx="tile">▦ Окна плиткой</button>
+      <button type="button" data-ctx="cascade">⧉ Окна каскадом</button>
+      <div class="ctx-sep"></div>
+      <button type="button" data-ctx="cmd">▸ Открыть cmd.exe (1000)</button>
+      <button type="button" data-ctx="features">★ 100 новых функций</button>
+      <button type="button" data-ctx="settings">⚙ Настройки ОС</button>
+    </div>
+
+    <!-- Toast Stack -->
+    <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+    <!-- OS Taskbar -->
+    <footer class="os-taskbar">
+      <div class="tb-left">
+        <button id="tbStartBtn" type="button" class="tb-start"><span class="tb-star">★</span> ПУСК</button>
+        <button id="tbSearchBtn" type="button" class="tb-search" title="Ctrl+K — поиск по всему!">⌕ Поиск</button>
+        <div id="taskbarApps" class="tb-apps"></div>
+      </div>
+      <div class="tb-right">
+        <button id="tbDesktopBtn" type="button" class="tb-tray" title="Свернуть все окна">▭</button>
+        <button id="tbSoundIcon" type="button" class="tb-tray" title="Звук вкл/выкл">♪</button>
+        <div class="tb-clock">
+          <div id="tbTime">00:00</div>
+          <div id="tbDate">30.12.2026</div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Parking container holding the full embedded cmd.exe (1000 commands) -->
+  <div id="cmdParking" class="hidden">
+    <div id="cmdShellMount" class="cmd-shell-mount hidden">
+      <div id="findBar" class="find-bar hidden" role="search">
+        <label for="findInput">ПОИСК CMD:</label>
+        <input id="findInput" type="text" placeholder="snow, оливье, snake..." autocomplete="off" />
+        <span id="findCount" class="find-count">0</span>
+        <button id="findRunBtn" type="button">ПУСК</button>
+        <button id="findCloseBtn" type="button">×</button>
+      </div>
+      <div id="garlandStrip" class="garland-strip hidden" aria-hidden="true"></div>
+      <div id="frostOverlay" class="frost-overlay hidden" aria-hidden="true"></div>
+      <canvas id="fxBackCanvas" class="hidden" aria-hidden="true"></canvas>
+
+      <div id="consoleViewport" class="console-viewport" tabindex="0">
+        <canvas id="fxFrontCanvas" class="fx-canvas fx-front" aria-hidden="true"></canvas>
+        <div id="gameOverlay" class="game-overlay hidden">
+          <div class="game-hud">
+            <span id="gameTitle">ИГРА</span>
+            <span id="gameScore">Счёт: 0</span>
+            <span id="gameHint">ESC / Ctrl+C — выход</span>
+          </div>
+          <canvas id="gameCanvas" class="game-canvas" width="760" height="420"></canvas>
+        </div>
+        <div id="output" class="console-output" aria-live="polite"></div>
+        <div id="suggestRow" class="suggest-row hidden"></div>
+        <div id="inputLine" class="input-line">
+          <span id="promptSpan" class="prompt">C:\Users\DedMoroz&gt;</span><span id="cmdDisplay" class="cmd-display"><span id="beforeCaret"></span><span id="caret" class="caret">_</span><span id="afterCaret"></span></span>
+        </div>
+        <textarea id="hiddenInput" class="hidden-input" rows="1" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Поле ввода команды"></textarea>
+      </div>
+
+      <div id="f7Popup" class="f7-popup hidden" role="dialog" aria-label="История команд">
+        <div class="f7-title">★ ИСТОРИЯ КОМАНД (F7) — Enter запуск, Esc закрыть</div>
+        <div id="f7List" class="f7-list"></div>
+      </div>
+      <div id="crtOverlay" class="crt-overlay hidden" aria-hidden="true"></div>
+      <div id="bsodOverlay" class="bsod-overlay hidden" role="alert">
+        <div class="bsod-inner">
+          <div class="bsod-face">:(</div>
+          <p class="bsod-main">ПИКСЕЛЬНАЯ ПРОБЛЕМА: КОНСОЛЬ ПЕРЕЕЛА ОЛИВЬЕ!</p>
+          <p class="bsod-sub">Пересчитываем мандарины... <span id="bsodPct">0</span>% готово</p>
+          <div class="bsod-foot"><div class="bsod-qr" id="bsodQr"></div><div><p>STOP: PIXEL_OLIVIER_OVERFLOW_2027</p><p class="bsod-esc">[Нажми любую клавишу]</p></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts (pure JS, no ES modules -> works directly from file://!) -->
+  <script src="audio.js"></script>
+  <script src="fx.js"></script>
+  <script src="vfs.js"></script>
+  <script src="engine.js"></script>
+  <script src="data/cmds_core.js"></script>
+  <script src="data/cmds_fx.js"></script>
+  <script src="data/cmds_ascii.js"></script>
+  <script src="data/cmds_games.js"></script>
+  <script src="data/cmds_audio.js"></script>
+  <script src="data/cmds_social.js"></script>
+  <script src="data/cmds_food.js"></script>
+  <script src="data/cmds_world.js"></script>
+  <script src="data/cmds_fun.js"></script>
+  <script src="os/pixel_art.js"></script>
+  <script src="os/os_core.js"></script>
+  <script src="os/apps_creative.js"></script>
+  <script src="os/apps_games.js"></script>
+  <script src="os/apps_utility.js"></script>
+  <script src="os/apps_remix.js"></script>
+  <script src="os/features_100.js"></script>
+  <script src="boot.js"></script>
+</body>
+</html>
