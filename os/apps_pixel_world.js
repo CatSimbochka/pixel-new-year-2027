@@ -478,6 +478,8 @@
       let myFacing = 1;
       let myZ = 0, myVZ = 0;
       let myWalk = 0, lastFoot = 0;
+      let insideHouse = null;
+      let inX = 340, inY = 290;
       let alive = true;
 
       const peers = new Map();
@@ -776,20 +778,173 @@
         if (window.NYEngine && window.NYEngine.grantXP) window.NYEngine.grantXP(5);
         pushFeed("Ёлка", myMsg);
       }});
-      const HOUSE_LINES = [
-        "Из дома пахнет имбирными пряниками! 🍪",
-        "Мастер гирлянд машет из окна! ✨",
-        "Тук-тук! Дежурный по снегу передаёт привет! ❄",
-        "Внутри трещит камин и играет ёлочная музыка! 🔥"
+      const HOUSE_ROOMS = [
+        {
+          name: "Пряничная пекарня",
+          wall: "#593524", floor: "#78492e", floor2: "#693e25", rug: "#a82d42", rugTrim: "#ffd84a",
+          accent: "#ff9933", feat: "oven", featName: "Печь с пряниками",
+          featMsg: "Ммм, свежие имбирные пряники прямо из печи! 🍪",
+          tableMsg: "Горячее какао и мандарины на столе! ☕🍊"
+        },
+        {
+          name: "Мастерская гирлянд",
+          wall: "#254036", floor: "#69452c", floor2: "#5a3a24", rug: "#246e54", rugTrim: "#ffd84a",
+          accent: "#4ef28f", feat: "tree", featName: "Домашняя ёлка",
+          featMsg: "Гирлянды сияют всеми цветами! ✨🎄",
+          tableMsg: "Упаковал ещё один подарок! 🎁 +10 XP", tableXp: 10
+        },
+        {
+          name: "Штаб снегопада",
+          wall: "#263a59", floor: "#5f4938", floor2: "#523d2e", rug: "#2e5e96", rugTrim: "#72e8ff",
+          accent: "#72e8ff", feat: "map", featName: "Пульт снегопада",
+          featMsg: "Морозный режим 2027 активирован! ❄🌨",
+          tableMsg: "На карте деревни всё спокойно и красиво! 🗺"
+        },
+        {
+          name: "Изба с камином",
+          wall: "#523225", floor: "#704229", floor2: "#613822", rug: "#944a2a", rugTrim: "#ffe8a6",
+          accent: "#ffb830", feat: "fire", featName: "Камин",
+          featMsg: "У камина так тепло и трещат дрова! 🔥",
+          tableMsg: "Нашёл старую сказку о Новом 2027 годе! 📖"
+        }
       ];
+      function enterHouse(i) {
+        insideHouse = i;
+        inX = VIEW_W / 2;
+        inY = 304;
+        targetX = null; targetY = null;
+        const r = HOUSE_ROOMS[i];
+        myMsg = "Внутри: " + r.name + "!"; myMsgUntil = Date.now() + 2600;
+        if (A && A.sfx && A.sfx.ok) A.sfx.ok();
+      }
+      function exitHouse() {
+        if (insideHouse === null) return;
+        const h = HOUSES[insideHouse];
+        myX = h.x + Math.floor(h.w / 2);
+        myY = h.y + h.h + 18;
+        insideHouse = null;
+        targetX = null; targetY = null;
+        if (A && A.sfx && A.sfx.tick) A.sfx.tick();
+      }
+      function getRoomInteracts() {
+        if (insideHouse === null) return [];
+        const rm = HOUSE_ROOMS[insideHouse];
+        return [
+          { x: VIEW_W / 2, y: 318, act: "Выйти на улицу", r: 48, run: exitHouse },
+          { x: 205, y: 158, act: rm.featName, r: 58, run() {
+            myMsg = rm.featMsg; myMsgUntil = Date.now() + 3800;
+            burst(205, 130, rm.accent, 14);
+            if (A && A.sfx && A.sfx.magic) A.sfx.magic();
+          }},
+          { x: 465, y: 185, act: "Стол", r: 58, run() {
+            myMsg = rm.tableMsg; myMsgUntil = Date.now() + 3800;
+            burst(465, 162, "#ffd84a", 12);
+            if (rm.tableXp && window.NYEngine && window.NYEngine.grantXP) window.NYEngine.grantXP(rm.tableXp);
+            if (A && A.sfx && A.sfx.coin) A.sfx.coin();
+          }}
+        ];
+      }
+      function drawHouseInterior(t) {
+        const rm = HOUSE_ROOMS[insideHouse];
+        const rx = 120, ry = 56, rw = 440, rh = 276;
+        // Dark cozy outside surround
+        ctx.fillStyle = "#080d1e"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+        // Back wall
+        ctx.fillStyle = INK; ctx.fillRect(rx - 6, ry - 6, rw + 12, rh + 12);
+        ctx.fillStyle = rm.wall; ctx.fillRect(rx, ry, rw, 92);
+        // Horizontal log planks on wall
+        ctx.fillStyle = "rgba(0,0,0,0.22)";
+        for (let wy = ry + 18; wy < ry + 92; wy += 18) ctx.fillRect(rx, wy, rw, 3);
+        // Baseboard
+        ctx.fillStyle = PAL.woodDark; ctx.fillRect(rx, ry + 86, rw, 8);
+        // Planked wood floor
+        ctx.fillStyle = rm.floor; ctx.fillRect(rx, ry + 94, rw, rh - 94);
+        ctx.fillStyle = rm.floor2;
+        for (let fy = ry + 94; fy < ry + rh; fy += 20) ctx.fillRect(rx, fy, rw, 3);
+        // Center woven rug
+        ctx.fillStyle = INK; ctx.fillRect(rx + 126, ry + 132, 188, 92);
+        ctx.fillStyle = rm.rug; ctx.fillRect(rx + 129, ry + 135, 182, 86);
+        ctx.fillStyle = rm.rugTrim; ctx.strokeStyle = rm.rugTrim; ctx.lineWidth = 2;
+        ctx.strokeRect(rx + 135, ry + 141, 170, 74);
+        // Window with falling night snow
+        const wx = rx + 188, wy = ry + 20, ww = 64, wh = 44;
+        ctx.fillStyle = INK; ctx.fillRect(wx - 4, wy - 4, ww + 8, wh + 8);
+        ctx.fillStyle = "#16294f"; ctx.fillRect(wx, wy, ww, wh);
+        ctx.fillStyle = "#ffffff";
+        for (let i = 0; i < 6; i++) {
+          const sx = wx + ((i * 13 + Math.floor(t * 8)) % (ww - 4)) + 2;
+          const sy = wy + ((i * 17 + Math.floor(t * 18)) % (wh - 4)) + 2;
+          ctx.fillRect(sx, sy, 2, 2);
+        }
+        ctx.fillStyle = "#f5e3c2";
+        ctx.fillRect(wx + ww / 2 - 1, wy, 3, wh);
+        ctx.fillRect(wx, wy + wh / 2 - 1, ww, 3);
+        // Twinkling wall garland
+        const gCols = ["#ff5e6c","#ffd84a","#4ef28f","#72e8ff"];
+        for (let gx = rx + 24; gx < rx + rw - 20; gx += 28) {
+          const gy = ry + 10 + Math.round(Math.sin(gx * 0.08) * 3);
+          ctx.fillStyle = gCols[(Math.floor(t * 3) + gx) % gCols.length];
+          ctx.fillRect(gx, gy, 5, 5);
+        }
+        // Left landmark feature
+        if (rm.feat === "oven" || rm.feat === "fire") {
+          glow(205, ry + 96, 86 + Math.sin(t * 9) * 8, rm.accent, 0.34);
+          ctx.fillStyle = INK; ctx.fillRect(172, ry + 34, 66, 74);
+          ctx.fillStyle = "#7a5342"; ctx.fillRect(175, ry + 37, 60, 68);
+          ctx.fillStyle = "#1b1111"; ctx.fillRect(187, ry + 64, 36, 36);
+          const fh = 18 + Math.round(Math.sin(t * 14) * 4);
+          ctx.fillStyle = "#ff6d24"; ctx.fillRect(195, ry + 100 - fh, 20, fh);
+          ctx.fillStyle = "#ffd84a"; ctx.fillRect(199, ry + 100 - fh + 5, 12, fh - 5);
+        } else if (rm.feat === "tree") {
+          glow(205, ry + 84, 72, "#4ef28f", 0.28);
+          ctx.fillStyle = PAL.woodDark; ctx.fillRect(199, ry + 88, 12, 22);
+          ctx.fillStyle = PAL.pine2; ctx.fillRect(175, ry + 66, 60, 26);
+          ctx.fillStyle = PAL.pine3; ctx.fillRect(183, ry + 48, 44, 24);
+          ctx.fillStyle = PAL.pine4; ctx.fillRect(192, ry + 32, 26, 20);
+          ctx.fillStyle = "#ffd84a"; ctx.fillRect(201, ry + 22, 8, 8);
+        } else {
+          glow(205, ry + 78, 66, "#72e8ff", 0.28);
+          ctx.fillStyle = INK; ctx.fillRect(172, ry + 56, 66, 48);
+          ctx.fillStyle = "#2b4a78"; ctx.fillRect(175, ry + 59, 60, 42);
+          ctx.fillStyle = "#72e8ff"; ctx.fillRect(182, ry + 66, 46, 24);
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(190, ry + 72, 6, 6); ctx.fillRect(212, ry + 76, 4, 4);
+        }
+        // Right wooden table with festive treats
+        ctx.fillStyle = INK; ctx.fillRect(426, ry + 96, 80, 42);
+        ctx.fillStyle = PAL.woodLit; ctx.fillRect(429, ry + 99, 74, 36);
+        ctx.fillStyle = "#f2f6ff"; ctx.fillRect(436, ry + 104, 22, 10);
+        ctx.fillStyle = "#ff8c24"; ctx.fillRect(468, ry + 106, 9, 9);
+        ctx.fillStyle = "#ffd84a"; ctx.fillRect(482, ry + 104, 9, 11);
+        // Exit door at bottom center
+        ctx.fillStyle = INK; ctx.fillRect(VIEW_W / 2 - 26, ry + rh - 10, 52, 16);
+        ctx.fillStyle = "#ffd84a"; ctx.fillRect(VIEW_W / 2 - 22, ry + rh - 8, 44, 10);
+        // Title banner
+        ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif"; ctx.textAlign = "center";
+        ctx.fillStyle = "#ffe8a6";
+        ctx.fillText(`🏠 ${rm.name}  •  [E] Взаимодействовать  •  [Esc] Выйти`, VIEW_W / 2, 34);
+        // Draw player inside room
+        drawCharacter({ id: myId, nick: myNick, col: myCol, hat: myHat, x: inX, y: inY, z: myZ, facing: myFacing, moving: false, msg: myMsg, msgUntil: myMsgUntil, emote: myEmote, emoteUntil: myEmoteUntil, isMe: true }, t, true);
+        // Draw sparks inside room
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const sp = sparks[i]; sp.x += sp.vx; sp.y += sp.vy; sp.vy += 0.03; sp.life -= 0.016;
+          if (sp.life <= 0) { sparks.splice(i, 1); continue; }
+          ctx.globalAlpha = sp.life; ctx.fillStyle = sp.col; ctx.fillRect(Math.round(sp.x), Math.round(sp.y), 4, 4); ctx.globalAlpha = 1;
+        }
+        // Prompt [E] above nearest indoor interactable
+        const ri = getRoomInteracts().find(it => Math.hypot(it.x - inX, it.y - inY) < it.r);
+        if (ri) {
+          ctx.font = "bold 10px 'Segoe UI', Arial, sans-serif"; ctx.textAlign = "center";
+          const lbl = `[E] ${ri.act}`;
+          const tw = ctx.measureText(lbl).width + 10;
+          ctx.fillStyle = "rgba(242,196,100,0.96)"; ctx.fillRect(Math.round(ri.x - tw / 2), Math.round(ri.y - 46), tw, 14);
+          ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.strokeRect(Math.round(ri.x - tw / 2), Math.round(ri.y - 46), tw, 14);
+          ctx.fillStyle = "#0d1328"; ctx.fillText(lbl, ri.x, Math.round(ri.y - 36));
+        }
+      }
+
       HOUSES.forEach((h, i) => {
-        WORLD_INTERACTS.push({ id: "house" + i, x: h.x + h.w / 2, y: h.y + h.h, r: 62, label: "Дом", act: "Постучать", run() {
-          const txt = HOUSE_LINES[i % HOUSE_LINES.length];
-          smoke.push({ x: h.x + h.w / 2, y: h.y + 10, vy: -0.6, s: 8, life: 1 });
-          burst(h.x + h.w / 2, h.y + h.h - 14, "#ffd84a", 12);
-          myMsg = txt; myMsgUntil = Date.now() + 4000;
-          if (A && A.sfx && A.sfx.ok) A.sfx.ok();
-          pushFeed("Домик #" + (i + 1), txt);
+        WORLD_INTERACTS.push({ id: "house" + i, x: h.x + h.w / 2, y: h.y + h.h, r: 62, label: "Дом", act: "Войти в дом", run() {
+          enterHouse(i);
         }});
       });
       WORLD_INTERACTS.push({ id: "castle", x: CASTLE.x + CASTLE.w / 2, y: CASTLE.y + CASTLE.h, r: 78, label: "Замок", act: "Войти", run() {
@@ -894,6 +1049,11 @@
       }
 
       function interactNearest() {
+        if (insideHouse !== null) {
+          const ri = getRoomInteracts().find(it => Math.hypot(it.x - inX, it.y - inY) < it.r);
+          if (ri) { ri.run(); return true; }
+          return false;
+        }
         const n = nearestNpc(95);
         if (n) { openDialogue(n); return true; }
         const it = nearestInteract(95);
@@ -1100,6 +1260,7 @@
       body.querySelector("#pwReconn").onclick = () => { connectMqtt(0); OS.toast("Пиксель-Мир", "Переподключение к онлайн-серверу..."); };
 
       function teleportSafe(x, y) {
+        insideHouse = null;
         const pt = findSafePoint(x, y);
         myX = pt.x; myY = pt.y;
         targetX = null; targetY = null;
@@ -1161,6 +1322,7 @@
           return;
         }
         if (k === "escape" && activeDlgNpc) { closeDialogue(); return; }
+        if (k === "escape" && insideHouse !== null) { exitHouse(); return; }
         if (k === "escape" && mapOpen) { toggleMap(false); return; }
         if (k === "escape" && isFS) { toggleFullscreen(); return; }
         if (["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","shift"].includes(k)) {
@@ -1638,6 +1800,28 @@
       const loop = (nowMs) => {
         if (!alive) return;
         const t = nowMs * 0.001;
+        if (insideHouse !== null) {
+          const rSpd = (turbo || keys.has("shift")) ? 4.2 : 2.6;
+          let rdx = 0, rdy = 0;
+          if (keys.has("w") || keys.has("arrowup")) rdy -= 1;
+          if (keys.has("s") || keys.has("arrowdown")) rdy += 1;
+          if (keys.has("a") || keys.has("arrowleft")) rdx -= 1;
+          if (keys.has("d") || keys.has("arrowright")) rdx += 1;
+          if (rdx || rdy) {
+            const rl = Math.hypot(rdx, rdy);
+            inX = Math.max(138, Math.min(542, inX + (rdx / rl) * rSpd));
+            inY = Math.max(166, Math.min(318, inY + (rdy / rl) * rSpd));
+            if (rdx !== 0) myFacing = rdx > 0 ? 1 : -1;
+          }
+          if (myZ > 0 || myVZ > 0) {
+            myZ += myVZ; myVZ -= 0.36;
+            if (myZ <= 0) { myZ = 0; myVZ = 0; }
+          }
+          drawHouseInterior(t);
+          zoneEl.textContent = "🏠 " + HOUSE_ROOMS[insideHouse].name;
+          raf = requestAnimationFrame(loop);
+          return;
+        }
         const onIce = myX >= ICE_RINK.x && myX <= ICE_RINK.x + ICE_RINK.w && myY >= ICE_RINK.y && myY <= ICE_RINK.y + ICE_RINK.h;
         const spd = ((turbo || keys.has("shift")) ? 6.0 : 3.2) * (onIce ? 1.35 : 1);
         let moving = false, stepX = 0, stepY = 0;
