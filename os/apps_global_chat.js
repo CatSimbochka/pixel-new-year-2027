@@ -15,6 +15,14 @@
   let mqttClient = null;
   let mqttPromise = null;
 
+  const MQTT_BROKERS = [
+    { name: "EMQX-CN",   url: "wss://broker-cn.emqx.io:8084/mqtt" },
+    { name: "EMQX",      url: "wss://broker.emqx.io:8084/mqtt" },
+    { name: "Mosquitto", url: "wss://test.mosquitto.org:8081/mqtt" },
+    { name: "HiveMQ",    url: "wss://broker.hivemq.com:8884/mqtt" },
+    { name: "Dashboard", url: "wss://broker.mqttdashboard.com:8884/mqtt" }
+  ];
+
   const MQTT_CDNS = [
     "https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js",
     "https://unpkg.com/mqtt/dist/mqtt.min.js"
@@ -66,7 +74,10 @@
             <input id="gcNick" class="px-input" style="max-width:160px" placeholder="Твой ник..." value="${OS.esc(nick)}" maxlength="20" />
             <button type="button" class="px-btn" id="gcSaveNick">Сохранить ник</button>
           </div>
-          <span id="gcStatus" class="fg-e" style="font-size:12px">● Подключение...</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span id="gcStatus" class="fg-e" style="font-size:12px">● Подключение...</span>
+            <button type="button" class="px-btn-sm" id="gcReconn" title="Переподключить онлайн">↻</button>
+          </div>
         </div>
 
         <div id="gcLog" class="chat-box" style="padding:10px;gap:6px"></div>
@@ -155,32 +166,65 @@
 
       if (bc) bc.onmessage = (ev) => pushMsg(ev.data);
 
-      // Connect to public WebSocket MQTT broker for real cross-user online chat
-      loadMqttScript().then((ok) => {
-        if (!alive) return;
-        if (!ok || !window.mqtt) {
-          setStatus("● Локально (вкладки)", "fg-8");
-          return;
-        }
-        try {
-          mqttClient = window.mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
-            protocolVersion: 4,
-            connectTimeout: 5000,
-            reconnectPeriod: 6000
-          });
-          mqttClient.on("connect", () => {
-            mqttClient.subscribe(TOPIC, { qos: 0 }, () => setStatus("● Онлайн", "fg-a"));
-          });
-          mqttClient.on("message", (topic, payload) => {
-            if (topic !== TOPIC) return;
-            try { pushMsg(JSON.parse(payload.toString())); } catch {}
-          });
-          mqttClient.on("error", () => setStatus("● Локально (вкладки)", "fg-8"));
-          mqttClient.on("offline", () => setStatus("● Оффлайн / вкладки", "fg-e"));
-        } catch {
-          setStatus("● Локально (вкладки)", "fg-8");
-        }
-      });
+      // Connect to public WebSocket MQTT broker with multi-broker failover
+      let brokerIdx = 0;
+      const connectMqtt = (startIdx = 0) => {
+        if (mqttClient) { try { mqttClient.end(true); } catch {} mqttClient = null; }
+        brokerIdx = startIdx;
+        setStatus("● Подключение...", "fg-e");
+        loadMqttScript().then((ok) => {
+          if (!alive) return;
+          if (!ok || !window.mqtt) {
+            setStatus("● Локально (вкладки)", "fg-8");
+            return;
+          }
+          const br = MQTT_BROKERS[brokerIdx % MQTT_BROKERS.length];
+          let opened = false;
+          const fallbackTimer = setTimeout(() => {
+            if (!opened && alive && brokerIdx + 1 < MQTT_BROKERS.length) {
+              connectMqtt(brokerIdx + 1);
+            }
+          }, 4500);
+          try {
+            const c = window.mqtt.connect(br.url, {
+              protocolVersion: 4,
+              connectTimeout: 4500,
+              reconnectPeriod: 5000,
+              keepalive: 25
+            });
+            mqttClient = c;
+            c.on("connect", () => {
+              if (!alive || mqttClient !== c) return;
+              opened = true;
+              clearTimeout(fallbackTimer);
+              c.subscribe(TOPIC, { qos: 0 }, () => {
+                if (alive && mqttClient === c) setStatus(`● Онлайн (${br.name})`, "fg-a");
+              });
+            });
+            c.on("message", (topic, payload) => {
+              if (!alive || mqttClient !== c || topic !== TOPIC) return;
+              try { pushMsg(JSON.parse(payload.toString())); } catch {}
+            });
+            c.on("error", () => {
+              if (!alive || mqttClient !== c) return;
+              if (!opened && brokerIdx + 1 < MQTT_BROKERS.length) {
+                clearTimeout(fallbackTimer);
+                connectMqtt(brokerIdx + 1);
+              } else {
+                setStatus("● Локально (вкладки)", "fg-8");
+              }
+            });
+            c.on("offline", () => {
+              if (alive && mqttClient === c) setStatus("● Оффлайн / вкладки", "fg-e");
+            });
+          } catch {
+            clearTimeout(fallbackTimer);
+            setStatus("● Локально (вкладки)", "fg-8");
+          }
+        });
+      };
+      connectMqtt(0);
+      body.querySelector("#gcReconn").onclick = () => { connectMqtt(0); OS.toast("Общий Чат", "Переподключение к онлайн-серверу..."); };
 
       renderMsgs();
 
