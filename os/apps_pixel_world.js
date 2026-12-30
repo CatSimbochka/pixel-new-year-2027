@@ -1,15 +1,11 @@
 /* ============================================================================
-   os/apps_pixel_world.js — App #103: Пиксель-Мир (Логичный 1920×1280 онлайн мир!)
-   • Настоящие коллизии (AABB со скольжением вдоль стен): нельзя проходить сквозь
-     дома, ёлку, замок, ларьки, небоскрёбы, костёр, снеговиков и стволы сосен!
-   • Продуманная карта 1920×1280 (3:2) с чёткой границей из хвойного леса и забора:
-     - Центральная площадь с гигантской ёлкой и Дедом Морозом
-     - Северный городок (4 домика с дорожками к каждой двери)
-     - Ледяной замок и замёрзшее озеро (можно кататься по льду!)
-     - Новогодняя ярмарка (4 ларька + костёр)
-     - Неоновый квартал (3 башни на востоке) и Снежный парк (на западе)
-   • 100% честная мини-карта (150×100, ровно 1:1 по тем же массивам объектов!)
-   • 10 скинов + полная палитра HEX + постоянный чат (localStorage) + MQTT онлайн
+   os/apps_pixel_world.js — App #103: Пиксель-Мир (16-бит HD Indie Pixel Edition!)
+   • Предзапечённый террейн 1920×1280 с дизерингом (Bayer), мощёной брусчаткой,
+     сугробами, искрами снега, трещинами льда, заборами, скамейками и кустами!
+   • Проработанные спрайты с контуром (#12182b), черепицей, брёвнами, сосульками,
+     световыми ореолами на снегу, гирляндами в дугах и объёмной ёлкой!
+   • Настоящие коллизии (99 AABB со скольжением вдоль стен) + честная 1:1 карта
+   • 10 детальных скинов + полная палитра HEX + постоянный чат + MQTT онлайн
    ============================================================================ */
 (function () {
   const OS = window.NYOS;
@@ -22,7 +18,8 @@
 
   const WORLD_W = 1920, WORLD_H = 1280;
   const VIEW_W = 680, VIEW_H = 400;
-  const PLAYER_HALF_W = 8, PLAYER_HALF_H = 6; // feet hitbox!
+  const PLAYER_HALF_W = 8, PLAYER_HALF_H = 6;
+  const INK = "#12182b";
 
   const PRESET_COLORS = ["#ff5e6c", "#4ef28f", "#72e8ff", "#ffd84a", "#ea80fc", "#f29435", "#6aa8ff", "#ffadc6", "#a78bfa", "#ffffff"];
   const SKINS = [
@@ -38,7 +35,7 @@
     { id: "hero",     label: "Герой" }
   ];
 
-  // Single source of truth for map, roads, landmarks, collisions & minimap!
+  // Single source of truth for map, collisions & 1:1 minimap
   const DISTRICTS = [
     { id: "plaza",  label: "🎄 Площадь", x: 960,  y: 745 },
     { id: "town",   label: "🏘 Городок", x: 430,  y: 410 },
@@ -49,23 +46,23 @@
   ];
 
   const ROADS = [
-    { x: 180, y: 610, w: 1560, h: 64 },  // Main East-West avenue
-    { x: 928, y: 260, w: 64,   h: 880 }, // Main North-South avenue
-    { x: 398, y: 310, w: 64,   h: 320 }, // Town street
-    { x: 1468, y: 340, w: 64,  h: 300 }, // Castle approach
-    { x: 780, y: 500, w: 360,  h: 280 }  // Central Plaza square
+    { x: 180, y: 610, w: 1560, h: 64 },
+    { x: 928, y: 260, w: 64,   h: 880 },
+    { x: 398, y: 310, w: 64,   h: 320 },
+    { x: 1468, y: 340, w: 64,  h: 300 },
+    { x: 780, y: 500, w: 360,  h: 280 }
   ];
 
   const LAKES = [
-    { x: 1270, y: 690, w: 280, h: 170, label: "Каток" }, // Skateable frozen pond (no wall!)
+    { x: 1270, y: 690, w: 280, h: 170, label: "Каток" },
     { x: 190,  y: 840, w: 210, h: 130, label: "Пруд" }
   ];
 
   const HOUSES = [
-    { x: 200, y: 180, w: 112, h: 74, roof: "#9c2d3e", wall: "#69412d" },
-    { x: 350, y: 150, w: 112, h: 74, roof: "#2c6b54", wall: "#5c3b28" },
-    { x: 520, y: 180, w: 112, h: 74, roof: "#355d94", wall: "#6b4733" },
-    { x: 200, y: 380, w: 112, h: 74, roof: "#8c4a2d", wall: "#5e3e2d" }
+    { x: 200, y: 180, w: 112, h: 74, roof: "#9e2b3f", wall: "#734731", trim: "#f5e3c2" },
+    { x: 350, y: 150, w: 112, h: 74, roof: "#266b52", wall: "#66402b", trim: "#f5e8c8" },
+    { x: 520, y: 180, w: 112, h: 74, roof: "#2e5c94", wall: "#754c35", trim: "#e6f0ff" },
+    { x: 200, y: 380, w: 112, h: 74, roof: "#8f4a2a", wall: "#694330", trim: "#f7e3c8" }
   ];
 
   const CASTLE = { x: 1360, y: 130, w: 280, h: 186 };
@@ -85,12 +82,8 @@
 
   const CAMPFIRE = { x: 960, y: 1090 };
   const GIANT_TREE = { x: 960, y: 615 };
-
-  const SNOWMEN = [
-    { x: 285, y: 720 },
-    { x: 430, y: 805 },
-    { x: 1200, y: 470 }
-  ];
+  const SNOWMEN = [{ x: 285, y: 720 }, { x: 430, y: 805 }, { x: 1200, y: 470 }];
+  const BENCHES = [[830, 565], [1055, 565], [830, 725], [1055, 725], [890, 1082], [1005, 1082]];
 
   const LAMPS = [
     [790, 510],[1130, 510],[790, 760],[1130, 760],
@@ -99,60 +92,44 @@
     [920, 910],[1000, 910],[650, 1005],[1270, 1005]
   ];
 
-  // Scenic pine trees (placed cleanly around perimeter and park, NEVER overlapping roads/buildings)
   const PINES = [
-    // Park (west)
     { x: 140, y: 680, sc: 1.0, lit: true },
     { x: 210, y: 720, sc: 0.9, lit: false },
     { x: 140, y: 810, sc: 1.1, lit: false },
     { x: 450, y: 710, sc: 0.95, lit: true },
     { x: 540, y: 820, sc: 1.15, lit: false },
     { x: 640, y: 770, sc: 0.9, lit: true },
-    // North meadow
     { x: 720, y: 200, sc: 1.1, lit: false },
     { x: 790, y: 260, sc: 0.9, lit: true },
     { x: 1120, y: 210, sc: 1.05, lit: false },
     { x: 1210, y: 280, sc: 0.95, lit: true },
-    // South corners
     { x: 220, y: 1110, sc: 1.05, lit: false },
     { x: 400, y: 1080, sc: 0.95, lit: true },
     { x: 560, y: 1120, sc: 1.1, lit: false },
     { x: 1380, y: 1100, sc: 1.05, lit: true },
     { x: 1520, y: 1060, sc: 0.95, lit: false },
     { x: 1700, y: 1110, sc: 1.1, lit: false },
-    // Forest edge rim (inside 1920x1280)
     ...Array.from({ length: 21 }, (_, i) => ({ x: 80 + i * 88, y: 72, sc: 0.95 + (i % 3) * 0.1, lit: i % 5 === 0 })),
     ...Array.from({ length: 21 }, (_, i) => ({ x: 80 + i * 88, y: 1235, sc: 0.95 + (i % 2) * 0.12, lit: i % 4 === 0 })),
     ...Array.from({ length: 12 }, (_, i) => ({ x: 64, y: 150 + i * 94, sc: 0.95, lit: false })),
     ...Array.from({ length: 12 }, (_, i) => ({ x: 1856, y: 150 + i * 94, sc: 0.95, lit: false }))
   ];
 
-  // Build EXACT ground-level solid colliders (feet hitboxes) from the SAME arrays!
   function buildColliders() {
     const cs = [];
-    // Houses: solid lower wall body
     HOUSES.forEach(h => cs.push({ x: h.x + 2, y: h.y + 30, w: h.w - 4, h: h.h - 30 }));
-    // Castle: solid base wall (slightly recessed under spires)
     cs.push({ x: CASTLE.x + 4, y: CASTLE.y + 42, w: CASTLE.w - 8, h: CASTLE.h - 44 });
-    // Neon towers
     TOWERS.forEach(t => cs.push({ x: t.x + 2, y: t.y + t.h - 46, w: t.w - 4, h: 46 }));
-    // Market stalls
     STALLS.forEach(s => cs.push({ x: s.x + 2, y: s.y + 18, w: s.w - 4, h: s.h - 18 }));
-    // Giant Christmas tree trunk + gift pile
     cs.push({ x: GIANT_TREE.x - 52, y: GIANT_TREE.y - 22, w: 104, h: 40 });
-    // Campfire stone ring
     cs.push({ x: CAMPFIRE.x - 20, y: CAMPFIRE.y - 12, w: 40, h: 20 });
-    // Snowmen bases
     SNOWMEN.forEach(s => cs.push({ x: s.x - 10, y: s.y - 12, w: 20, h: 12 }));
-    // Pine trunks
     PINES.forEach(p => cs.push({ x: p.x - Math.round(7 * p.sc), y: p.y - 10, w: Math.round(14 * p.sc), h: 10 }));
     return cs;
   }
-
   const COLLIDERS = buildColliders();
 
   function hitsAny(px, py) {
-    // World rim fence boundary
     if (px < 94 || px > WORLD_W - 94 || py < 104 || py > WORLD_H - 68) return true;
     const l = px - PLAYER_HALF_W, r = px + PLAYER_HALF_W;
     const t = py - PLAYER_HALF_H, b = py + 2;
@@ -209,13 +186,155 @@
     const b = Math.max(0, Math.min(255, (n & 255) + amt));
     return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
   }
+  function makeRng(seed) {
+    let s = seed >>> 0;
+    return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  }
+
+  // Bake rich 16-bit twilight snow terrain ONCE to an offscreen canvas (60fps!)
+  function bakeTerrain() {
+    const tc = document.createElement("canvas");
+    tc.width = WORLD_W; tc.height = WORLD_H;
+    const g = tc.getContext("2d");
+    if (!g || !g.fillRect) return null;
+    const rnd = makeRng(20270101);
+
+    // 1. Cozy twilight snow base (blue-lavender shadowed snow, makes warm lights POP!)
+    g.fillStyle = "#b8cbe6"; g.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // 2. Soft layered snowdrifts with bright moonlit crests & subtle shadow undersides
+    for (let i = 0; i < 360; i++) {
+      const dx = Math.round(rnd() * WORLD_W), dy = Math.round(rnd() * WORLD_H);
+      const dw = 36 + Math.round(rnd() * 88), dh = 10 + Math.round(rnd() * 20);
+      g.fillStyle = "#a5bad9"; g.fillRect(dx + 2, dy + 4, dw, dh);
+      g.fillStyle = "#ccddf2"; g.fillRect(dx, dy, dw, dh);
+      g.fillStyle = "#e4effc"; g.fillRect(dx + 6, dy, Math.max(8, dw - 12), 4);
+    }
+
+    // 3. Bayer-style sparkle flecks & winter tufts
+    for (let i = 0; i < 1600; i++) {
+      const sx = Math.round(rnd() * WORLD_W), sy = Math.round(rnd() * WORLD_H);
+      const r = rnd();
+      g.fillStyle = r > 0.7 ? "#f5fbff" : r > 0.4 ? "#99b1d4" : "#8098bd";
+      g.fillRect(sx, sy, r > 0.9 ? 3 : 2, 2);
+    }
+
+    // 4. Detailed cobblestone roads with stone masonry, mortar & snow curbs!
+    ROADS.forEach(r => {
+      // Soft snow curb shadow
+      g.fillStyle = "#798ead"; g.fillRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8);
+      g.fillStyle = "#48597a"; g.fillRect(r.x, r.y, r.w, r.h);
+      const stones = ["#6b7fa3", "#7b90b5", "#5c6f91", "#8a9fc4"];
+      for (let by = r.y + 2; by < r.y + r.h - 2; by += 10) {
+        const off = ((by / 10) | 0) % 2 === 0 ? 0 : 8;
+        for (let bx = r.x + 2; bx < r.x + r.w - 4; bx += 16) {
+          const sx = bx + off;
+          if (sx + 13 > r.x + r.w - 2) continue;
+          g.fillStyle = stones[(Math.floor(rnd() * stones.length))];
+          g.fillRect(sx, by, 13, 8);
+          g.fillStyle = "rgba(255,255,255,0.16)";
+          g.fillRect(sx, by, 12, 2);
+          g.fillStyle = "rgba(18,24,43,0.22)";
+          g.fillRect(sx, by + 7, 13, 1);
+        }
+      }
+      // Snow encroachment along road rims
+      g.fillStyle = "#dbe8fa";
+      for (let sx = r.x; sx < r.x + r.w; sx += 18) {
+        if (rnd() > 0.35) g.fillRect(sx, r.y - 3, 10 + Math.round(rnd() * 8), 5);
+        if (rnd() > 0.35) g.fillRect(sx, r.y + r.h - 2, 10 + Math.round(rnd() * 8), 5);
+      }
+    });
+
+    // 5. Ornate central Plaza star mosaic
+    g.strokeStyle = "#f2c464"; g.lineWidth = 3;
+    g.strokeRect(796, 516, 328, 248);
+    g.fillStyle = "rgba(242,196,100,0.14)";
+    g.fillRect(880, 560, 160, 160);
+    g.strokeStyle = "rgba(255,232,140,0.35)"; g.lineWidth = 2;
+    g.strokeRect(880, 560, 160, 160);
+
+    // 6. Detailed frozen lakes with snowy embankments & layered ice depth
+    LAKES.forEach(l => {
+      // Snowy bank
+      g.fillStyle = "#e6f1fc"; g.fillRect(l.x - 10, l.y - 10, l.w + 20, l.h + 20);
+      g.fillStyle = "#8aa5cc"; g.fillRect(l.x - 4, l.y - 4, l.w + 8, l.h + 8);
+      // Deep outer ice -> bright inner ice
+      g.fillStyle = "#3f82bd"; g.fillRect(l.x, l.y, l.w, l.h);
+      g.fillStyle = "#5ba4de"; g.fillRect(l.x + 10, l.y + 10, l.w - 20, l.h - 20);
+      g.fillStyle = "#7ec1f2"; g.fillRect(l.x + 26, l.y + 24, l.w - 52, l.h - 48);
+      // Subtle pixel ice cracks
+      g.fillStyle = "rgba(235,248,255,0.45)";
+      for (let i = 0; i < 6; i++) {
+        const cx = l.x + 30 + Math.round(rnd() * (l.w - 80));
+        const cy = l.y + 26 + Math.round(rnd() * (l.h - 52));
+        g.fillRect(cx, cy, 22, 2); g.fillRect(cx + 18, cy + 2, 12, 2); g.fillRect(cx + 6, cy - 6, 2, 6);
+      }
+      // Diagonal pixel specular sheen
+      g.fillStyle = "rgba(255,255,255,0.22)";
+      for (let i = 0; i < l.w - 40; i += 44) {
+        g.fillRect(l.x + 20 + i, l.y + 16, 16, 6);
+        g.fillRect(l.x + 14 + i, l.y + 24, 12, 5);
+      }
+    });
+
+    // 7. Cozy wooden perimeter fence with snow caps!
+    const fx1 = 86, fy1 = 94, fx2 = WORLD_W - 86, fy2 = WORLD_H - 60;
+    g.fillStyle = "#4d2d1d";
+    g.fillRect(fx1, fy1, fx2 - fx1, 4); g.fillRect(fx1, fy1 + 9, fx2 - fx1, 4);
+    g.fillRect(fx1, fy2, fx2 - fx1, 4); g.fillRect(fx1, fy2 + 9, fx2 - fx1, 4);
+    g.fillRect(fx1, fy1, 4, fy2 - fy1 + 12); g.fillRect(fx2 - 4, fy1, 4, fy2 - fy1 + 12);
+    for (let x = fx1; x <= fx2; x += 32) {
+      [fy1 - 3, fy2 - 3].forEach(y => {
+        g.fillStyle = INK; g.fillRect(x - 1, y - 1, 9, 20);
+        g.fillStyle = "#6e422b"; g.fillRect(x, y, 7, 18);
+        g.fillStyle = "#8c573b"; g.fillRect(x, y, 2, 18);
+        g.fillStyle = "#eef6ff"; g.fillRect(x - 1, y - 2, 9, 4);
+      });
+    }
+    for (let y = fy1; y <= fy2; y += 32) {
+      [fx1 - 2, fx2 - 5].forEach(x => {
+        g.fillStyle = INK; g.fillRect(x - 1, y - 1, 9, 18);
+        g.fillStyle = "#6e422b"; g.fillRect(x, y, 7, 16);
+        g.fillStyle = "#eef6ff"; g.fillRect(x - 1, y - 2, 9, 4);
+      });
+    }
+
+    // 8. Warm ground light pools under every lamp post!
+    LAMPS.forEach(([lx, ly]) => {
+      g.fillStyle = "rgba(255,214,102,0.10)"; g.fillRect(lx - 48, ly - 24, 96, 52);
+      g.fillStyle = "rgba(255,222,120,0.14)"; g.fillRect(lx - 32, ly - 16, 64, 34);
+      g.fillStyle = "rgba(255,235,160,0.18)"; g.fillRect(lx - 18, ly - 8, 36, 18);
+    });
+
+    // 9. Cozy holly bushes scattered near paths & houses
+    [[745,510],[1165,510],[745,755],[1165,755],[188,262],[320,255],[498,255],[640,255],[642,960],[1270,960]].forEach(([bx, by]) => {
+      g.fillStyle = INK; g.fillRect(bx - 11, by - 7, 22, 14);
+      g.fillStyle = "#1c5e41"; g.fillRect(bx - 10, by - 6, 20, 12);
+      g.fillStyle = "#2b8a5e"; g.fillRect(bx - 8, by - 6, 16, 7);
+      g.fillStyle = "#eef6ff"; g.fillRect(bx - 9, by - 7, 12, 3);
+      g.fillStyle = "#ff4d5a"; g.fillRect(bx - 4, by, 3, 3); g.fillRect(bx + 3, by - 2, 3, 3);
+    });
+
+    // 10. Wooden benches
+    BENCHES.forEach(([bx, by]) => {
+      g.fillStyle = "rgba(18,24,43,0.28)"; g.fillRect(bx - 1, by + 13, 38, 5);
+      g.fillStyle = INK; g.fillRect(bx - 1, by - 1, 38, 15);
+      g.fillStyle = "#5c341f"; g.fillRect(bx, by + 8, 5, 6); g.fillRect(bx + 31, by + 8, 5, 6);
+      g.fillStyle = "#8c573b"; g.fillRect(bx, by, 36, 10);
+      g.fillStyle = "#a66c4b"; g.fillRect(bx + 1, by + 1, 34, 3);
+      g.fillStyle = "#eef6ff"; g.fillRect(bx, by - 1, 22, 3);
+    });
+
+    return tc;
+  }
 
   OS.regApp({
     id: "pixelworld",
     name: "Пиксель-Мир",
     icon: "pixelworld",
     category: "Праздник",
-    desc: "Логичный 1920×1280 онлайн-мир с твёрдыми стенами, 6 районами, честной 1:1 картой, 10 скинами и HEX!",
+    desc: "16-бит HD пиксельный онлайн-мир: брусчатка, свет фонарей, коллизии, 1:1 карта, 10 скинов и HEX!",
     w: 840,
     h: 600,
     render(body) {
@@ -225,6 +344,7 @@
       let myHat = safeGet(STORE_HAT, "santa");
       if (!SKINS.some(s => s.id === myHat)) myHat = "santa";
 
+      const terrain = bakeTerrain();
       const spawn = findSafePoint(960, 745);
       let myX = spawn.x, myY = spawn.y;
       let camX = Math.max(0, Math.min(WORLD_W - VIEW_W, myX - VIEW_W / 2));
@@ -241,21 +361,22 @@
       const peers = new Map();
       const footprints = [];
       const smoke = [];
+      const embers = [];
       let chatFeed = [];
       try { chatFeed = JSON.parse(safeGet(STORE_CHAT, "[]")) || []; } catch { chatFeed = []; }
 
       const npcs = [
-        { x: 875,  y: 660, nick: "Дед Мороз", col: "#d94350", hat: "santa", msg: "", msgUntil: 0, facing: 1 },
-        { x: 485,  y: 345, nick: "Эльф Тим",  col: "#28a863", hat: "elf",   msg: "", msgUntil: 0, facing: -1 },
-        { x: 1500, y: 365, nick: "Леди Снег", col: "#72e8ff", hat: "crown", msg: "", msgUntil: 0, facing: 1 },
+        { x: 875,  y: 660, nick: "Дед Мороз",  col: "#d94350", hat: "santa", msg: "", msgUntil: 0, facing: 1 },
+        { x: 485,  y: 345, nick: "Эльф Тим",   col: "#28a863", hat: "elf",   msg: "", msgUntil: 0, facing: -1 },
+        { x: 1500, y: 365, nick: "Леди Снег",  col: "#72e8ff", hat: "crown", msg: "", msgUntil: 0, facing: 1 },
         { x: 1620, y: 690, nick: "Кибер-2027", col: "#ea80fc", hat: "robot", msg: "", msgUntil: 0, facing: -1 }
       ];
       const NPC_PHRASES = [
-        "Стены и дома теперь твёрдые — всё по-честному! ✨",
-        "На катке у замка можно покататься по льду! ⛸",
-        "Кликай по карте — телепортирует в безопасную точку!",
-        "Попробуй 10 скинов и любой HEX-цвет сверху!",
-        "На Ярмарке тёплый костёр — подходи греться! 🔥"
+        "Какая уютная 16-бит деревушка! ✨",
+        "Зайди погреться к костру на Ярмарке! 🔥",
+        "На катке у замка можно скользить по льду! ⛸",
+        "Нажми «🗺 Карта», чтобы увидеть весь мир 1:1!",
+        "Попробуй все 10 скинов и любой HEX-цвет!"
       ];
 
       body.innerHTML = `
@@ -279,7 +400,7 @@
 
         <div style="position:relative;flex:1;background:#0a1024;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:230px">
           <canvas id="pwCanvas" width="${VIEW_W}" height="${VIEW_H}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated;cursor:pointer;touch-action:none"></canvas>
-          <canvas id="pwMini" width="150" height="100" title="Карта 1:1 — кликни, чтобы телепортироваться или открыть большую!" style="position:absolute;right:8px;top:8px;border:2px solid var(--accent);background:#182a45;cursor:pointer;image-rendering:pixelated;box-shadow:3px 3px 0 #070a17"></canvas>
+          <canvas id="pwMini" width="150" height="100" title="Карта 1:1 — кликни, чтобы открыть!" style="position:absolute;right:8px;top:8px;border:2px solid var(--accent);background:#182a45;cursor:pointer;image-rendering:pixelated;box-shadow:3px 3px 0 #070a17"></canvas>
 
           <div id="pwMapOverlay" class="hidden" style="position:absolute;inset:0;background:rgba(6,10,24,0.94);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px">
             <div style="display:flex;align-items:center;gap:8px;width:100%;max-width:600px;margin-bottom:6px">
@@ -337,7 +458,7 @@
       }
       renderChatLog();
 
-      const snow = Array.from({ length: 70 }, () => ({
+      const snow = Array.from({ length: 75 }, () => ({
         x: Math.random() * VIEW_W, y: Math.random() * VIEW_H,
         s: Math.random() > 0.72 ? 3 : 2, vy: 0.45 + Math.random() * 0.85, vx: (Math.random() - 0.5) * 0.4
       }));
@@ -402,7 +523,6 @@
         sendState();
         if (A && A.sfx && A.sfx.magic) A.sfx.magic();
       }
-
       function toggleMap(open) {
         mapOpen = open !== undefined ? open : !mapOpen;
         mapOv.classList.toggle("hidden", !mapOpen);
@@ -412,13 +532,10 @@
       mini.onclick = () => toggleMap(true);
       bigMap.addEventListener("click", (e) => {
         const r = bigMap.getBoundingClientRect();
-        const wx = ((e.clientX - r.left) / r.width) * WORLD_W;
-        const wy = ((e.clientY - r.top) / r.height) * WORLD_H;
-        teleportSafe(wx, wy);
+        teleportSafe(((e.clientX - r.left) / r.width) * WORLD_W, ((e.clientY - r.top) / r.height) * WORLD_H);
         toggleMap(false);
       });
 
-      // Controls
       const keys = new Set();
       const onKeyDown = (e) => {
         const tag = document.activeElement && document.activeElement.tagName;
@@ -443,9 +560,7 @@
         targetX = camX + ((e.clientX - r.left) / r.width) * VIEW_W;
         targetY = camY + ((e.clientY - r.top) / r.height) * VIEW_H;
       });
-      body.querySelectorAll(".pw-tp").forEach(btn => {
-        btn.onclick = () => teleportSafe(Number(btn.dataset.x), Number(btn.dataset.y));
-      });
+      body.querySelectorAll(".pw-tp").forEach(btn => { btn.onclick = () => teleportSafe(Number(btn.dataset.x), Number(btn.dataset.y)); });
       body.querySelectorAll("#pwPad button[data-d]").forEach(btn => {
         const map = { up: "arrowup", down: "arrowdown", left: "arrowleft", right: "arrowright" };
         const start = (e) => { e.preventDefault(); keys.add(map[btn.dataset.d]); targetX = null; targetY = null; };
@@ -501,230 +616,378 @@
         n.msgUntil = Date.now() + 5000;
       }, 6500);
 
-      // Exact 1:1 world map drawer (shared by minimap and big map!)
+      // Exact 1:1 map renderer
       function drawMap(m, w, h, showLabels) {
         const sx = w / WORLD_W, sy = h / WORLD_H;
-        m.fillStyle = "#cde0f5"; m.fillRect(0, 0, w, h);
-        // Forest border rim
-        m.fillStyle = "#2b6b4d";
+        m.fillStyle = "#bdd0e8"; m.fillRect(0, 0, w, h);
+        m.fillStyle = "#205941";
         m.fillRect(0, 0, w, Math.ceil(90 * sy));
         m.fillRect(0, h - Math.ceil(66 * sy), w, Math.ceil(66 * sy));
         m.fillRect(0, 0, Math.ceil(90 * sx), h);
         m.fillRect(w - Math.ceil(90 * sx), 0, Math.ceil(90 * sx), h);
-        // Exact roads
-        m.fillStyle = "#7e93b5";
-        ROADS.forEach(r => m.fillRect(r.x * sx, r.y * sy, r.w * sx, r.h * sy));
-        // Exact lakes
-        m.fillStyle = "#5aaef0";
-        LAKES.forEach(l => m.fillRect(l.x * sx, l.y * sy, l.w * sx, l.h * sy));
-        // Exact houses
+        m.fillStyle = "#6c82a6"; ROADS.forEach(r => m.fillRect(r.x * sx, r.y * sy, r.w * sx, r.h * sy));
+        m.fillStyle = "#5aaef0"; LAKES.forEach(l => m.fillRect(l.x * sx, l.y * sy, l.w * sx, l.h * sy));
         HOUSES.forEach(hm => { m.fillStyle = hm.roof; m.fillRect(hm.x * sx, hm.y * sy, hm.w * sx, hm.h * sy); });
-        // Castle
         m.fillStyle = "#4d82ba"; m.fillRect(CASTLE.x * sx, CASTLE.y * sy, CASTLE.w * sx, CASTLE.h * sy);
-        // Towers
         TOWERS.forEach(tw => { m.fillStyle = tw.acc; m.fillRect(tw.x * sx, tw.y * sy, tw.w * sx, tw.h * sy); });
-        // Stalls
         STALLS.forEach(st => { m.fillStyle = st.c1; m.fillRect(st.x * sx, st.y * sy, st.w * sx, st.h * sy); });
-        // Giant tree
         m.fillStyle = "#1f7a4d"; m.fillRect((GIANT_TREE.x - 52) * sx, (GIANT_TREE.y - 40) * sy, 104 * sx, 68 * sy);
-        // Campfire
         m.fillStyle = "#ff7828"; m.fillRect((CAMPFIRE.x - 16) * sx, (CAMPFIRE.y - 12) * sy, 32 * sx, 24 * sy);
-
-        // Exact camera viewport box
-        m.strokeStyle = "rgba(255,255,255,0.85)"; m.lineWidth = 1;
+        m.strokeStyle = "rgba(255,255,255,0.88)"; m.lineWidth = 1;
         m.strokeRect(camX * sx, camY * sy, VIEW_W * sx, VIEW_H * sy);
-
         if (showLabels) {
           m.font = "bold 11px 'Segoe UI', Arial, sans-serif"; m.textAlign = "center";
           DISTRICTS.forEach(d => {
-            m.fillStyle = "rgba(10,16,36,0.78)";
+            m.fillStyle = "rgba(10,16,36,0.82)";
             const tw = m.measureText(d.label).width + 8;
             m.fillRect(d.x * sx - tw / 2, d.y * sy - 16, tw, 14);
             m.fillStyle = "#ffd84a"; m.fillText(d.label, d.x * sx, d.y * sy - 5);
           });
         }
-        // Peers
         peers.forEach(p => { m.fillStyle = p.col; m.fillRect(p.x * sx - 2, p.y * sy - 2, 5, 5); });
-        // Me
         m.fillStyle = "#ffd84a"; m.fillRect(myX * sx - 3, myY * sy - 3, 6, 6);
-        m.strokeStyle = "#070a17"; m.lineWidth = 1; m.strokeRect(myX * sx - 3, myY * sy - 3, 6, 6);
+        m.strokeStyle = INK; m.lineWidth = 1; m.strokeRect(myX * sx - 3, myY * sy - 3, 6, 6);
       }
 
-      // Detailed pixel-art drawables
+      // Richly shaded & outlined 16-bit sprites!
       function drawPine(p, t) {
         const { x: cx, y: cy, sc, lit } = p;
         const w = (n) => Math.round(n * sc);
-        ctx.fillStyle = "rgba(10,18,40,0.22)"; ctx.fillRect(cx - w(14), cy - 2, w(28), 6);
-        ctx.fillStyle = "#4d2f1d"; ctx.fillRect(cx - w(5), cy - w(10), w(10), w(12));
-        ctx.fillStyle = "#195239"; ctx.fillRect(cx - w(20), cy - w(20), w(40), w(12)); ctx.fillRect(cx - w(15), cy - w(30), w(30), w(12)); ctx.fillRect(cx - w(9), cy - w(40), w(18), w(12));
-        ctx.fillStyle = "#267350"; ctx.fillRect(cx - w(16), cy - w(20), w(32), w(7)); ctx.fillRect(cx - w(11), cy - w(30), w(22), w(7)); ctx.fillRect(cx - w(5), cy - w(40), w(10), w(7));
-        ctx.fillStyle = "#eef6ff"; ctx.fillRect(cx - w(19), cy - w(21), w(38), 3); ctx.fillRect(cx - w(14), cy - w(31), w(28), 3); ctx.fillRect(cx - w(8), cy - w(41), w(16), 3);
+        // Contact shadow
+        ctx.fillStyle = "rgba(18,28,58,0.28)"; ctx.fillRect(cx - w(17), cy - 2, w(34), 7);
+        // Outlined trunk
+        ctx.fillStyle = INK; ctx.fillRect(cx - w(6), cy - w(11), w(12), w(13));
+        ctx.fillStyle = "#5c3621"; ctx.fillRect(cx - w(4), cy - w(10), w(8), w(11));
+        ctx.fillStyle = "#7a4a30"; ctx.fillRect(cx - w(4), cy - w(10), w(3), w(11));
+        // Layered scalloped foliage tiers with dark ink outline + moonlit top edge!
+        const tiers = [[22, 13, 21], [17, 13, 32], [11, 12, 42]];
+        tiers.forEach(([hw, hh, oy]) => {
+          ctx.fillStyle = INK; ctx.fillRect(cx - w(hw) - 1, cy - w(oy) - 1, w(hw * 2) + 2, w(hh) + 2);
+          ctx.fillStyle = "#144732"; ctx.fillRect(cx - w(hw), cy - w(oy), w(hw * 2), w(hh));
+          ctx.fillStyle = "#1f6b4b"; ctx.fillRect(cx - w(hw) + 2, cy - w(oy) + 1, w(hw * 2) - 4, w(hh) - 4);
+          ctx.fillStyle = "#318f66"; ctx.fillRect(cx - w(hw) + 4, cy - w(oy) + 1, w(hw) + 2, Math.max(2, w(hh) - 7));
+          // Lush snow cap
+          ctx.fillStyle = "#d8e9fa"; ctx.fillRect(cx - w(hw) + 1, cy - w(oy), w(hw * 2) - 2, 4);
+          ctx.fillStyle = "#f5fbff"; ctx.fillRect(cx - w(hw) + 3, cy - w(oy) - 1, w(hw * 2) - 8, 3);
+        });
         if (lit) {
           const cols = ["#ffd84a","#ff5e6c","#72e8ff","#4ef28f"];
-          ctx.fillStyle = cols[Math.abs(Math.floor(t * 2 + cx)) % cols.length];
-          ctx.fillRect(cx - w(8), cy - w(16), 3, 3); ctx.fillRect(cx + w(6), cy - w(26), 3, 3);
+          [[ -8, 16 ], [ 7, 25 ], [ -2, 35 ]].forEach(([bx, by], i) => {
+            const c = cols[Math.abs(Math.floor(t * 2.2 + cx + i)) % cols.length];
+            ctx.fillStyle = c; ctx.fillRect(cx + w(bx), cy - w(by), 4, 4);
+            ctx.fillStyle = "#fff"; ctx.fillRect(cx + w(bx), cy - w(by), 2, 2);
+          });
         }
       }
 
       function drawCharacter(p, t, isMe) {
         const x = Math.round(p.x), y = Math.round(p.y);
-        const bob = p.moving ? Math.sin(t * 14) * 2.5 : Math.sin(t * 3 + x) * 0.6;
-        const dark = shadeHex(p.col, -36), lite = shadeHex(p.col, 32);
-        ctx.fillStyle = "rgba(8,14,32,0.34)"; ctx.fillRect(x - 10, y - 2, 20, 5);
-        if (p.hat === "cat") { ctx.fillStyle = p.col; ctx.fillRect(x - 12 * (p.facing >= 0 ? 1 : -1), y - 14 + bob + Math.round(Math.sin(t * 6) * 2), 4, 8); }
-        if (p.hat === "hero") { ctx.fillStyle = dark; ctx.fillRect(x - 9, y - 21 + bob, 18, 17); ctx.fillStyle = "#ff5e6c"; ctx.fillRect(x - 11 * (p.facing >= 0 ? 1 : -1), y - 20 + bob, 5, 13); }
+        const bob = p.moving ? Math.sin(t * 14) * 2.2 : Math.sin(t * 3 + x) * 0.5;
+        const dark = shadeHex(p.col, -42), lite = shadeHex(p.col, 36);
         const step = p.moving ? Math.round(Math.sin(t * 14) * 3) : 0;
-        ctx.fillStyle = p.hat === "snowman" ? "#e8f2ff" : "#1f2947";
+
+        // Soft pixel shadow
+        ctx.fillStyle = "rgba(18,24,43,0.32)"; ctx.fillRect(x - 10, y - 2, 20, 6);
+        // Cat tail / Hero cape behind body
+        if (p.hat === "cat") {
+          ctx.fillStyle = INK; ctx.fillRect(x - 13 * (p.facing >= 0 ? 1 : -1) - 1, y - 15 + bob, 6, 10);
+          ctx.fillStyle = p.col; ctx.fillRect(x - 13 * (p.facing >= 0 ? 1 : -1), y - 14 + bob + Math.round(Math.sin(t * 6) * 2), 4, 8);
+        }
+        if (p.hat === "hero") {
+          ctx.fillStyle = INK; ctx.fillRect(x - 11, y - 23 + bob, 22, 19);
+          ctx.fillStyle = "#b52432"; ctx.fillRect(x - 10, y - 22 + bob, 20, 17);
+          ctx.fillStyle = "#ff5e6c"; ctx.fillRect(x - 11 * (p.facing >= 0 ? 1 : -1), y - 21 + bob, 5, 14);
+        }
+        // Outlined boots
+        ctx.fillStyle = INK; ctx.fillRect(x - 7, y - 9 + step, 6, 9); ctx.fillRect(x + 1, y - 9 - step, 6, 9);
+        ctx.fillStyle = p.hat === "snowman" ? "#e8f2ff" : "#253052";
         ctx.fillRect(x - 6, y - 8 + step, 4, 7); ctx.fillRect(x + 2, y - 8 - step, 4, 7);
+
+        // Outlined body with directional cel shading
+        ctx.fillStyle = INK; ctx.fillRect(x - 10, y - 24 + bob, 20, 17);
         if (p.hat === "snowman") {
-          ctx.fillStyle = "#eef6ff"; ctx.fillRect(x - 9, y - 22 + bob, 18, 15);
+          ctx.fillStyle = "#eef6ff"; ctx.fillRect(x - 9, y - 23 + bob, 18, 15);
+          ctx.fillStyle = "#c8ddf5"; ctx.fillRect(x + 5, y - 23 + bob, 4, 15);
           ctx.fillStyle = p.col; ctx.fillRect(x - 2, y - 18 + bob, 4, 4); ctx.fillRect(x - 2, y - 12 + bob, 4, 4);
         } else {
-          ctx.fillStyle = p.col; ctx.fillRect(x - 8, y - 22 + bob, 16, 15);
-          ctx.fillStyle = lite; ctx.fillRect(x - 8, y - 22 + bob, 3, 15);
-          ctx.fillStyle = dark; ctx.fillRect(x + 5, y - 22 + bob, 3, 15);
+          ctx.fillStyle = p.col; ctx.fillRect(x - 9, y - 23 + bob, 18, 15);
+          ctx.fillStyle = lite; ctx.fillRect(x - 9, y - 23 + bob, 4, 15);
+          ctx.fillStyle = dark; ctx.fillRect(x + 5, y - 23 + bob, 4, 15);
+          ctx.fillStyle = "rgba(255,255,255,0.22)"; ctx.fillRect(x - 8, y - 22 + bob, 10, 2);
         }
-        ctx.fillStyle = p.hat === "santa" ? "#1e1e26" : "#ffd84a"; ctx.fillRect(x - 8, y - 13 + bob, 16, 2);
-        if (p.hat !== "robot") { ctx.fillStyle = "#ffd84a"; ctx.fillRect(x - 8, y - 23 + bob, 16, 3); }
-        ctx.fillStyle = p.hat === "snowman" ? "#fff" : p.hat === "reindeer" ? "#9c623d" : p.hat === "robot" ? "#b8c9ea" : "#ffdfb8";
-        ctx.fillRect(x - 7, y - 35 + bob, 14, 13);
+        // Belt & Scarf
+        ctx.fillStyle = p.hat === "santa" ? "#1e1e26" : "#ffd84a"; ctx.fillRect(x - 9, y - 13 + bob, 18, 2);
+        if (p.hat !== "robot") {
+          ctx.fillStyle = "#ffd84a"; ctx.fillRect(x - 9, y - 24 + bob, 18, 3);
+          ctx.fillStyle = "#e09f34"; ctx.fillRect(x - 9, y - 22 + bob, 18, 1);
+        }
+        // Outlined head + rosy cheeks
+        ctx.fillStyle = INK; ctx.fillRect(x - 8, y - 37 + bob, 16, 15);
+        ctx.fillStyle = p.hat === "snowman" ? "#ffffff" : p.hat === "reindeer" ? "#9c623d" : p.hat === "robot" ? "#c2d3f0" : "#ffdfb8";
+        ctx.fillRect(x - 7, y - 36 + bob, 14, 13);
         const eo = p.facing >= 0 ? 1 : -1;
         if (p.hat === "robot") {
-          ctx.fillStyle = "#0d1328"; ctx.fillRect(x - 6, y - 32 + bob, 12, 6);
-          ctx.fillStyle = p.col; ctx.fillRect(x - 4 + eo, y - 30 + bob, 3, 2); ctx.fillRect(x + 2 + eo, y - 30 + bob, 3, 2);
+          ctx.fillStyle = "#0d1328"; ctx.fillRect(x - 6, y - 33 + bob, 12, 6);
+          ctx.fillStyle = p.col; ctx.fillRect(x - 4 + eo, y - 31 + bob, 3, 2); ctx.fillRect(x + 2 + eo, y - 31 + bob, 3, 2);
         } else {
-          ctx.fillStyle = "#141a33"; ctx.fillRect(x - 4 + eo, y - 30 + bob, 2, 3); ctx.fillRect(x + 2 + eo, y - 30 + bob, 2, 3);
-          if (p.hat === "snowman") { ctx.fillStyle = "#f29435"; ctx.fillRect(x + eo * 2, y - 27 + bob, 5, 2); }
-          if (p.hat === "reindeer") { ctx.fillStyle = "#ff4d5a"; ctx.fillRect(x - 1 + eo * 2, y - 27 + bob, 4, 3); }
+          ctx.fillStyle = INK; ctx.fillRect(x - 4 + eo, y - 31 + bob, 2, 3); ctx.fillRect(x + 2 + eo, y - 31 + bob, 2, 3);
+          ctx.fillStyle = "rgba(255,120,130,0.45)"; ctx.fillRect(x - 6 + eo, y - 27 + bob, 2, 2); ctx.fillRect(x + 4 + eo, y - 27 + bob, 2, 2);
+          if (p.hat === "snowman") { ctx.fillStyle = "#f29435"; ctx.fillRect(x + eo * 2, y - 28 + bob, 5, 2); }
+          if (p.hat === "reindeer") { ctx.fillStyle = "#ff4d5a"; ctx.fillRect(x - 1 + eo * 2, y - 28 + bob, 4, 3); ctx.fillStyle = "#fff"; ctx.fillRect(x + eo * 2, y - 28 + bob, 1, 1); }
         }
-        if (p.hat === "santa") { ctx.fillStyle = "#d94350"; ctx.fillRect(x - 8, y - 40 + bob, 16, 6); ctx.fillRect(x - 4, y - 45 + bob, 8, 5); ctx.fillStyle = "#fff"; ctx.fillRect(x - 9, y - 36 + bob, 18, 3); ctx.fillRect(x + 3, y - 45 + bob, 4, 4); }
-        else if (p.hat === "elf") { ctx.fillStyle = "#28a863"; ctx.fillRect(x - 8, y - 40 + bob, 16, 5); ctx.fillRect(x - 3, y - 47 + bob, 6, 7); ctx.fillStyle = "#ffd84a"; ctx.fillRect(x - 8, y - 36 + bob, 16, 2); }
-        else if (p.hat === "snowman") { ctx.fillStyle = "#232a3d"; ctx.fillRect(x - 9, y - 37 + bob, 18, 3); ctx.fillRect(x - 6, y - 46 + bob, 12, 9); ctx.fillStyle = "#d94350"; ctx.fillRect(x - 6, y - 39 + bob, 12, 2); }
-        else if (p.hat === "reindeer") { ctx.fillStyle = "#5c341f"; ctx.fillRect(x - 9, y - 44 + bob, 3, 9); ctx.fillRect(x - 12, y - 42 + bob, 4, 2); ctx.fillRect(x + 6, y - 44 + bob, 3, 9); ctx.fillRect(x + 8, y - 42 + bob, 4, 2); }
-        else if (p.hat === "crown") { ctx.fillStyle = "#ffd84a"; ctx.fillRect(x - 7, y - 40 + bob, 14, 5); ctx.fillRect(x - 7, y - 44 + bob, 3, 4); ctx.fillRect(x - 1, y - 45 + bob, 3, 5); ctx.fillRect(x + 4, y - 44 + bob, 3, 4); ctx.fillStyle = "#ff5e6c"; ctx.fillRect(x, y - 39 + bob, 2, 2); }
-        else if (p.hat === "wizard") { ctx.fillStyle = "#3f2e8f"; ctx.fillRect(x - 10, y - 37 + bob, 20, 3); ctx.fillRect(x - 6, y - 44 + bob, 12, 7); ctx.fillRect(x - 3, y - 50 + bob, 6, 6); ctx.fillStyle = "#ffd84a"; ctx.fillRect(x - 1, y - 43 + bob, 3, 3); }
-        else if (p.hat === "cat") { ctx.fillStyle = p.col; ctx.fillRect(x - 7, y - 41 + bob, 4, 6); ctx.fillRect(x + 3, y - 41 + bob, 4, 6); ctx.fillStyle = "#ffadc6"; ctx.fillRect(x - 6, y - 39 + bob, 2, 3); ctx.fillRect(x + 4, y - 39 + bob, 2, 3); }
-        else if (p.hat === "robot") { ctx.fillStyle = "#7d92bf"; ctx.fillRect(x - 1, y - 43 + bob, 2, 8); ctx.fillStyle = Math.sin(t * 6) > 0 ? "#4ef28f" : "#ff5e6c"; ctx.fillRect(x - 2, y - 46 + bob, 4, 4); }
-        else if (p.hat === "beanie") { ctx.fillStyle = shadeHex(p.col, -12); ctx.fillRect(x - 8, y - 41 + bob, 16, 7); ctx.fillStyle = "#fff"; ctx.fillRect(x - 3, y - 45 + bob, 6, 4); }
-        else if (p.hat === "hero") { ctx.fillStyle = "#ffd84a"; ctx.fillRect(x - 8, y - 37 + bob, 16, 3); }
+        // Headgear with dark ink contour!
+        if (p.hat === "santa") {
+          ctx.fillStyle = INK; ctx.fillRect(x - 10, y - 41 + bob, 20, 7); ctx.fillRect(x - 5, y - 47 + bob, 10, 7);
+          ctx.fillStyle = "#d94350"; ctx.fillRect(x - 8, y - 40 + bob, 16, 5); ctx.fillRect(x - 4, y - 46 + bob, 8, 6);
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(x - 9, y - 37 + bob, 18, 3); ctx.fillRect(x + 3, y - 46 + bob, 4, 4);
+        } else if (p.hat === "elf") {
+          ctx.fillStyle = INK; ctx.fillRect(x - 9, y - 41 + bob, 18, 7); ctx.fillRect(x - 4, y - 48 + bob, 8, 8);
+          ctx.fillStyle = "#28a863"; ctx.fillRect(x - 8, y - 40 + bob, 16, 5); ctx.fillRect(x - 3, y - 47 + bob, 6, 7);
+          ctx.fillStyle = "#ffd84a"; ctx.fillRect(x - 8, y - 37 + bob, 16, 2);
+        } else if (p.hat === "snowman") {
+          ctx.fillStyle = INK; ctx.fillRect(x - 10, y - 39 + bob, 20, 5); ctx.fillRect(x - 7, y - 48 + bob, 14, 10);
+          ctx.fillStyle = "#2a314a"; ctx.fillRect(x - 9, y - 38 + bob, 18, 3); ctx.fillRect(x - 6, y - 47 + bob, 12, 9);
+          ctx.fillStyle = "#d94350"; ctx.fillRect(x - 6, y - 40 + bob, 12, 2);
+        } else if (p.hat === "reindeer") {
+          ctx.fillStyle = "#5c341f";
+          ctx.fillRect(x - 9, y - 45 + bob, 3, 9); ctx.fillRect(x - 12, y - 43 + bob, 4, 2);
+          ctx.fillRect(x + 6, y - 45 + bob, 3, 9); ctx.fillRect(x + 8, y - 43 + bob, 4, 2);
+        } else if (p.hat === "crown") {
+          ctx.fillStyle = INK; ctx.fillRect(x - 8, y - 42 + bob, 16, 7);
+          ctx.fillStyle = "#ffd84a"; ctx.fillRect(x - 7, y - 41 + bob, 14, 5);
+          ctx.fillRect(x - 7, y - 45 + bob, 3, 4); ctx.fillRect(x - 1, y - 46 + bob, 3, 5); ctx.fillRect(x + 4, y - 45 + bob, 3, 4);
+          ctx.fillStyle = "#ff5e6c"; ctx.fillRect(x, y - 40 + bob, 2, 2);
+        } else if (p.hat === "wizard") {
+          ctx.fillStyle = INK; ctx.fillRect(x - 11, y - 39 + bob, 22, 5); ctx.fillRect(x - 7, y - 46 + bob, 14, 8); ctx.fillRect(x - 4, y - 52 + bob, 8, 7);
+          ctx.fillStyle = "#4833a3"; ctx.fillRect(x - 10, y - 38 + bob, 20, 3); ctx.fillRect(x - 6, y - 45 + bob, 12, 7); ctx.fillRect(x - 3, y - 51 + bob, 6, 6);
+          ctx.fillStyle = "#ffd84a"; ctx.fillRect(x - 1, y - 44 + bob, 3, 3);
+        } else if (p.hat === "cat") {
+          ctx.fillStyle = INK; ctx.fillRect(x - 8, y - 43 + bob, 6, 7); ctx.fillRect(x + 2, y - 43 + bob, 6, 7);
+          ctx.fillStyle = p.col; ctx.fillRect(x - 7, y - 42 + bob, 4, 6); ctx.fillRect(x + 3, y - 42 + bob, 4, 6);
+          ctx.fillStyle = "#ffadc6"; ctx.fillRect(x - 6, y - 40 + bob, 2, 3); ctx.fillRect(x + 4, y - 40 + bob, 2, 3);
+        } else if (p.hat === "robot") {
+          ctx.fillStyle = "#7d92bf"; ctx.fillRect(x - 1, y - 44 + bob, 2, 8);
+          ctx.fillStyle = Math.sin(t * 6) > 0 ? "#4ef28f" : "#ff5e6c"; ctx.fillRect(x - 2, y - 47 + bob, 4, 4);
+        } else if (p.hat === "beanie") {
+          ctx.fillStyle = INK; ctx.fillRect(x - 9, y - 43 + bob, 18, 9);
+          ctx.fillStyle = shadeHex(p.col, -12); ctx.fillRect(x - 8, y - 42 + bob, 16, 7);
+          ctx.fillStyle = "#fff"; ctx.fillRect(x - 3, y - 46 + bob, 6, 4);
+        } else if (p.hat === "hero") {
+          ctx.fillStyle = "#ffd84a"; ctx.fillRect(x - 8, y - 38 + bob, 16, 3);
+        }
 
+        // Crisp pill nickname tag
         ctx.font = "bold 10px 'Segoe UI', Arial, sans-serif"; ctx.textAlign = "center";
         const nw = ctx.measureText(p.nick).width + 8;
-        ctx.fillStyle = isMe ? "rgba(242,196,100,0.92)" : "rgba(12,18,38,0.8)";
-        ctx.fillRect(Math.round(x - nw / 2), y - 62 + bob, nw, 13);
+        ctx.fillStyle = isMe ? "rgba(242,196,100,0.95)" : "rgba(14,20,42,0.86)";
+        ctx.fillRect(Math.round(x - nw / 2), y - 64 + bob, nw, 13);
+        ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.strokeRect(Math.round(x - nw / 2), y - 64 + bob, nw, 13);
         ctx.fillStyle = isMe ? "#0d1328" : "#f2f6ff";
-        ctx.fillText(p.nick, x, y - 52 + bob);
+        ctx.fillText(p.nick, x, y - 54 + bob);
 
-        if (p.emote && Date.now() < p.emoteUntil) { ctx.font = "18px 'Segoe UI Emoji', sans-serif"; ctx.fillText(p.emote, x, y - 70 + bob); }
+        if (p.emote && Date.now() < p.emoteUntil) { ctx.font = "18px 'Segoe UI Emoji', sans-serif"; ctx.fillText(p.emote, x, y - 72 + bob); }
         if (p.msg && Date.now() < p.msgUntil) {
           ctx.font = "bold 11px 'Segoe UI', Arial, sans-serif";
           const tw = Math.min(200, ctx.measureText(p.msg).width + 14);
-          const bx = Math.round(x - tw / 2), by = y - 86 + bob;
-          ctx.fillStyle = "#fff"; ctx.fillRect(bx, by, tw, 19);
-          ctx.strokeStyle = "#070a17"; ctx.lineWidth = 2; ctx.strokeRect(bx, by, tw, 19);
+          const bx = Math.round(x - tw / 2), by = y - 88 + bob;
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(bx, by, tw, 19);
+          ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(bx, by, tw, 19);
           ctx.fillStyle = "#101833";
           ctx.fillText(p.msg.length > 28 ? p.msg.slice(0, 28) + "…" : p.msg, bx + tw / 2, by + 13);
         }
       }
 
-      // Build static render list items sorted by base Y for authentic 2.5D depth
       function drawWorldObjects(t, chars) {
         const list = [];
         HOUSES.forEach(h => list.push({ y: h.y + h.h, draw: () => {
-          const { x, y, w, h: hh, roof, wall } = h;
-          ctx.fillStyle = "rgba(10,18,40,0.28)"; ctx.fillRect(x - 6, y + hh - 2, w + 12, 10);
-          ctx.fillStyle = "#5c3b36"; ctx.fillRect(x + w - 30, y - 14, 16, 26);
+          const { x, y, w, h: hh, roof, wall, trim } = h;
+          // Contact shadow + warm snow spill under windows
+          ctx.fillStyle = "rgba(18,24,43,0.34)"; ctx.fillRect(x - 6, y + hh - 2, w + 12, 10);
+          ctx.fillStyle = "rgba(255,220,110,0.16)"; ctx.fillRect(x + 6, y + hh, 34, 16); ctx.fillRect(x + w - 40, y + hh, 34, 16);
+          // Outlined stone chimney
+          ctx.fillStyle = INK; ctx.fillRect(x + w - 31, y - 16, 18, 28);
+          ctx.fillStyle = "#6e4b45"; ctx.fillRect(x + w - 30, y - 15, 16, 26);
+          ctx.fillStyle = "#8a6058"; ctx.fillRect(x + w - 30, y - 15, 6, 26);
+          ctx.fillStyle = "#eef6ff"; ctx.fillRect(x + w - 32, y - 17, 20, 4);
+          // Main log cabin body with outline & foundation stones
+          ctx.fillStyle = INK; ctx.fillRect(x - 1, y + 22, w + 2, hh - 21);
           ctx.fillStyle = wall; ctx.fillRect(x, y + 24, w, hh - 24);
-          ctx.fillStyle = shadeHex(wall, -18);
-          for (let wy = y + 30; wy < y + hh - 2; wy += 8) ctx.fillRect(x, wy, w, 2);
-          ctx.fillStyle = "#3a2115"; ctx.fillRect(x + Math.floor(w/2) - 9, y + hh - 30, 18, 30);
-          ctx.fillStyle = "#ffd84a"; ctx.fillRect(x + Math.floor(w/2) + 5, y + hh - 15, 3, 3);
-          [14, w - 36].forEach(wx => {
-            ctx.fillStyle = "rgba(255,216,102,0.16)"; ctx.fillRect(x + wx - 3, y + 33, 28, 25);
-            ctx.fillStyle = "#ffe070"; ctx.fillRect(x + wx, y + 36, 22, 19);
+          for (let wy = y + 29; wy < y + hh - 8; wy += 7) {
+            ctx.fillStyle = shadeHex(wall, -20); ctx.fillRect(x, wy, w, 2);
+            ctx.fillStyle = shadeHex(wall, 16); ctx.fillRect(x, wy + 2, w, 1);
+          }
+          ctx.fillStyle = "#5c6c8a"; ctx.fillRect(x, y + hh - 7, w, 7);
+          // Corner trim beams
+          ctx.fillStyle = trim; ctx.fillRect(x, y + 24, 5, hh - 31); ctx.fillRect(x + w - 5, y + 24, 5, hh - 31);
+          // Carved door + wreath + gold knob
+          ctx.fillStyle = INK; ctx.fillRect(x + 46, y + hh - 32, 20, 32);
+          ctx.fillStyle = "#3f2214"; ctx.fillRect(x + 47, y + hh - 31, 18, 31);
+          ctx.fillStyle = "#57311e"; ctx.fillRect(x + 49, y + hh - 29, 6, 12); ctx.fillRect(x + 57, y + hh - 29, 6, 12);
+          ctx.fillStyle = "#ffd84a"; ctx.fillRect(x + 61, y + hh - 16, 3, 3);
+          ctx.fillStyle = "#288f5c"; ctx.fillRect(x + 52, y + hh - 27, 8, 8);
+          ctx.fillStyle = "#ff5e6c"; ctx.fillRect(x + 55, y + hh - 24, 2, 2);
+          // Glowing leaded windows with frost sills
+          [13, w - 35].forEach(wx => {
+            ctx.fillStyle = "rgba(255,220,108,0.2)"; ctx.fillRect(x + wx - 4, y + 32, 30, 27);
+            ctx.fillStyle = INK; ctx.fillRect(x + wx - 1, y + 35, 24, 21);
+            ctx.fillStyle = "#ffdc6b"; ctx.fillRect(x + wx, y + 36, 22, 19);
+            ctx.fillStyle = "#fff5cc"; ctx.fillRect(x + wx + 1, y + 37, 8, 7);
             ctx.fillStyle = "#4d2f1d"; ctx.fillRect(x + wx + 10, y + 36, 2, 19); ctx.fillRect(x + wx, y + 45, 22, 2);
+            ctx.fillStyle = "#eef6ff"; ctx.fillRect(x + wx - 2, y + 55, 26, 4);
           });
+          // Layered shingled snowy gable roof + icicles!
+          ctx.fillStyle = INK; ctx.fillRect(x - 10, y + 12, w + 20, 16); ctx.fillRect(x + 2, y + 2, w - 4, 14);
           ctx.fillStyle = roof; ctx.fillRect(x - 8, y + 14, w + 16, 13); ctx.fillRect(x + 4, y + 4, w - 8, 12);
-          ctx.fillStyle = "#f0f7ff"; ctx.fillRect(x - 8, y + 12, w + 16, 5); ctx.fillRect(x + 4, y + 2, w - 8, 4);
-          if (Math.random() < 0.04) smoke.push({ x: x + w - 22, y: y - 16, vy: -0.45, s: 5, life: 1 });
+          ctx.fillStyle = shadeHex(roof, -24);
+          for (let sx = -4; sx < w + 4; sx += 12) ctx.fillRect(x + sx, y + 22, 6, 4);
+          ctx.fillStyle = "#dbeafc"; ctx.fillRect(x - 8, y + 12, w + 16, 6); ctx.fillRect(x + 4, y + 2, w - 8, 5);
+          ctx.fillStyle = "#f7fbff"; ctx.fillRect(x - 6, y + 11, w + 12, 3); ctx.fillRect(x + 6, y + 1, w - 12, 3);
+          ctx.fillStyle = "#a8e6ff";
+          for (let ix = -2; ix < w + 2; ix += 14) ctx.fillRect(x + ix, y + 27, 2, 4 + ((ix + Math.floor(t)) % 4));
+          if (Math.random() < 0.05) smoke.push({ x: x + w - 22, y: y - 18, vy: -0.45, s: 5, life: 1 });
         }}));
 
         list.push({ y: CASTLE.y + CASTLE.h, draw: () => {
           const { x, y, w, h } = CASTLE;
-          ctx.fillStyle = "rgba(18,40,78,0.28)"; ctx.fillRect(x - 10, y + h - 4, w + 20, 14);
-          ctx.fillStyle = "#5d96cc"; ctx.fillRect(x, y + 26, 54, h - 26); ctx.fillRect(x + w - 54, y + 26, 54, h - 26);
-          ctx.fillStyle = "#4d82ba"; ctx.fillRect(x + 46, y + 4, w - 92, h - 4);
-          ctx.fillStyle = "#76b0e6"; ctx.fillRect(x + 60, y + 4, 38, h - 4);
-          ctx.fillStyle = "#bce4ff"; ctx.fillRect(x + 124, y - 54, 32, 60);
-          ctx.fillStyle = "#fff"; ctx.fillRect(x + 136, y - 78, 8, 26);
-          ctx.fillStyle = "#162d54"; ctx.fillRect(x + 114, y + h - 64, 52, 64);
-          ctx.fillStyle = "#72e8ff"; ctx.fillRect(x + 118, y + h - 60, 44, 6);
-          [[76, 52],[184, 52],[130, 42]].forEach(([wx, wy]) => {
-            ctx.fillStyle = Math.sin(t * 2 + wx) > 0 ? "#a8f0ff" : "#ffe89e";
+          ctx.fillStyle = "rgba(18,36,72,0.34)"; ctx.fillRect(x - 12, y + h - 4, w + 24, 16);
+          // Outlined twin towers & spires
+          [[x, 54], [x + w - 54, 54]].forEach(([tx, tw]) => {
+            ctx.fillStyle = INK; ctx.fillRect(tx - 1, y + 24, tw + 2, h - 24);
+            ctx.fillStyle = "#4b84bd"; ctx.fillRect(tx, y + 26, tw, h - 26);
+            ctx.fillStyle = "#8bc8fa"; ctx.fillRect(tx + 5, y + 26, 14, h - 26);
+            ctx.fillStyle = "#2d5c8f"; ctx.fillRect(tx + tw - 12, y + 26, 12, h - 26);
+            ctx.fillStyle = "#e6f5ff"; for (let b = 0; b < tw; b += 14) ctx.fillRect(tx + b, y + 14, 9, 13);
+            ctx.fillStyle = "#3f72a8"; ctx.fillRect(tx + 12, y - 14, 30, 30);
+            ctx.fillStyle = "#c9ebff"; ctx.fillRect(tx + 23, y - 40, 8, 28);
+            ctx.fillStyle = "#ffd84a"; ctx.fillRect(tx + 27, y - 38, 16, 7 + Math.round(Math.sin(t * 4) * 1));
+          });
+          // Main faceted keep
+          ctx.fillStyle = INK; ctx.fillRect(x + 45, y + 2, w - 90, h - 2);
+          ctx.fillStyle = "#457ab3"; ctx.fillRect(x + 46, y + 4, w - 92, h - 4);
+          ctx.fillStyle = "#76b4eb"; ctx.fillRect(x + 60, y + 4, 42, h - 4);
+          ctx.fillStyle = "#2e5c91"; ctx.fillRect(x + w - 76, y + 4, 30, h - 4);
+          // Masonry lines
+          ctx.fillStyle = "rgba(18,36,72,0.22)";
+          for (let my = y + 20; my < y + h; my += 16) ctx.fillRect(x + 46, my, w - 92, 2);
+          // Battlements & Grand spire
+          ctx.fillStyle = "#eaf6ff"; for (let b = 48; b < w - 50; b += 16) ctx.fillRect(x + b, y - 8, 10, 12);
+          ctx.fillStyle = "#72b5eb"; ctx.fillRect(x + 114, y - 50, 52, 46);
+          ctx.fillStyle = "#bce6ff"; ctx.fillRect(x + 126, y - 86, 28, 38);
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(x + 136, y - 112, 8, 28);
+          // Glowing cyan gate portal
+          ctx.fillStyle = "#0e2042"; ctx.fillRect(x + 112, y + h - 66, 56, 66);
+          ctx.fillStyle = "#72e8ff"; ctx.fillRect(x + 116, y + h - 62, 48, 6); ctx.fillRect(x + 116, y + h - 62, 6, 62); ctx.fillRect(x + 158, y + h - 62, 6, 62);
+          ctx.fillStyle = "rgba(114,232,255,0.22)"; ctx.fillRect(x + 122, y + h - 56, 36, 56);
+          // Stained-glass arched windows
+          [[76, 52], [184, 52], [130, 42]].forEach(([wx, wy]) => {
+            ctx.fillStyle = INK; ctx.fillRect(x + wx - 1, y + wy - 1, 22, 32);
+            ctx.fillStyle = Math.sin(t * 2 + wx) > 0 ? "#a8f2ff" : "#ffe89e";
             ctx.fillRect(x + wx, y + wy, 20, 30);
+            ctx.fillStyle = "#ffffff"; ctx.fillRect(x + wx + 3, y + wy + 3, 5, 10);
           });
         }});
 
         TOWERS.forEach(tw => list.push({ y: tw.y + tw.h, draw: () => {
-          ctx.fillStyle = "#182040"; ctx.fillRect(tw.x, tw.y, tw.w, tw.h);
-          ctx.fillStyle = tw.acc; ctx.fillRect(tw.x, tw.y, tw.w, 4); ctx.fillRect(tw.x, tw.y, 3, tw.h);
+          ctx.fillStyle = "rgba(12,18,40,0.4)"; ctx.fillRect(tw.x - 4, tw.y + tw.h - 4, tw.w + 8, 12);
+          ctx.fillStyle = INK; ctx.fillRect(tw.x - 1, tw.y - 1, tw.w + 2, tw.h + 2);
+          ctx.fillStyle = "#161f42"; ctx.fillRect(tw.x, tw.y, tw.w, tw.h);
+          ctx.fillStyle = "#222f5e"; ctx.fillRect(tw.x + 2, tw.y + 2, Math.floor(tw.w * 0.35), tw.h - 4);
+          // Neon edge strips
+          ctx.fillStyle = tw.acc; ctx.fillRect(tw.x, tw.y, tw.w, 4); ctx.fillRect(tw.x, tw.y, 4, tw.h); ctx.fillRect(tw.x + tw.w - 3, tw.y, 3, tw.h);
           for (let wy = tw.y + 14; wy < tw.y + tw.h - 14; wy += 16) {
-            for (let wx = tw.x + 10; wx < tw.x + tw.w - 14; wx += 14) {
-              ctx.fillStyle = ((wx + wy) % 3 === 0) ? tw.acc : ((wx * wy) % 5 === 0 ? "#ffd866" : "#2b3863");
+            for (let wx = tw.x + 11; wx < tw.x + tw.w - 13; wx += 14) {
+              const lit = ((wx + wy + Math.floor(t * 0.5)) % 4 === 0);
+              ctx.fillStyle = lit ? tw.acc : ((wx * wy) % 5 === 0 ? "#ffd866" : "#273561");
               ctx.fillRect(wx, wy, 8, 9);
+              if (lit) { ctx.fillStyle = "rgba(255,255,255,0.4)"; ctx.fillRect(wx, wy, 4, 3); }
             }
           }
         }}));
 
         STALLS.forEach(st => list.push({ y: st.y + st.h, draw: () => {
+          ctx.fillStyle = "rgba(18,24,43,0.28)"; ctx.fillRect(st.x - 4, st.y + st.h - 2, st.w + 8, 8);
+          ctx.fillStyle = INK; ctx.fillRect(st.x - 1, st.y + 23, st.w + 2, 26);
           ctx.fillStyle = "#6e462f"; ctx.fillRect(st.x, st.y + 24, st.w, 24);
-          for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 === 0 ? st.c1 : st.c2; ctx.fillRect(st.x - 2 + i * 16, st.y, 16, 18); }
+          ctx.fillStyle = "#8a5a3d"; ctx.fillRect(st.x, st.y + 24, st.w, 5);
+          ctx.fillStyle = INK; ctx.fillRect(st.x - 3, st.y - 2, st.w + 6, 22);
+          for (let i = 0; i < 6; i++) {
+            ctx.fillStyle = i % 2 === 0 ? st.c1 : st.c2;
+            ctx.fillRect(st.x - 2 + i * 16, st.y, 16, 18);
+            ctx.fillStyle = "rgba(255,255,255,0.2)"; ctx.fillRect(st.x - 2 + i * 16, st.y, 16, 4);
+          }
+          ctx.fillStyle = "#eef6ff"; ctx.fillRect(st.x - 2, st.y - 3, st.w + 4, 4);
           ctx.font = "bold 8px 'Segoe UI', Arial, sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#fff6dc";
-          ctx.fillText(st.label, st.x + st.w / 2, st.y + 39);
+          ctx.fillText(st.label, st.x + st.w / 2, st.y + 40);
         }}));
 
         list.push({ y: GIANT_TREE.y + 18, draw: () => {
           const cx = GIANT_TREE.x, cy = GIANT_TREE.y;
-          ctx.fillStyle = "rgba(10,18,40,0.34)"; ctx.fillRect(cx - 84, cy - 4, 168, 22);
+          ctx.fillStyle = "rgba(18,24,43,0.36)"; ctx.fillRect(cx - 88, cy - 4, 176, 24);
+          ctx.fillStyle = INK; ctx.fillRect(cx - 19, cy - 17, 38, 34);
           ctx.fillStyle = "#5c341f"; ctx.fillRect(cx - 18, cy - 16, 36, 32);
-          const tiers = [[78,44],[64,42],[48,40],[30,36]];
+          ctx.fillStyle = "#7a492e"; ctx.fillRect(cx - 18, cy - 16, 10, 32);
+          const tiers = [[80,45],[66,42],[50,40],[32,36]];
           let y = cy - 42;
           tiers.forEach(([hw, hh], ti) => {
-            ctx.fillStyle = "#165239"; ctx.fillRect(cx - hw, y, hw * 2, hh);
-            ctx.fillStyle = "#1f7350"; ctx.fillRect(cx - hw + 8, y + 2, hw * 2 - 16, hh - 10);
-            ctx.fillStyle = "#2d9669"; ctx.fillRect(cx - hw + 18, y + 4, hw * 2 - 36, Math.round(hh * 0.45));
-            const bCols = ["#ff5e6c","#ffd84a","#72e8ff","#ea80fc","#4ef28f","#fff"];
-            for (let bx = -hw + 12; bx <= hw - 12; bx += 18) {
-              const by = y + Math.round(hh * 0.55 + Math.sin(bx * 0.12) * 6);
-              ctx.fillStyle = bCols[Math.abs(Math.floor(t * 2.5 + bx + ti)) % bCols.length];
-              ctx.fillRect(cx + bx - 3, by - 3, 6, 6);
+            ctx.fillStyle = INK; ctx.fillRect(cx - hw - 2, y - 2, hw * 2 + 4, hh + 4);
+            ctx.fillStyle = "#12422e"; ctx.fillRect(cx - hw, y, hw * 2, hh);
+            ctx.fillStyle = "#1f7350"; ctx.fillRect(cx - hw + 6, y + 2, hw * 2 - 12, hh - 8);
+            ctx.fillStyle = "#31996e"; ctx.fillRect(cx - hw + 14, y + 3, hw - 8, Math.round(hh * 0.55));
+            // Dithered snow clusters
+            ctx.fillStyle = "#e6f2fc";
+            for (let sx = -hw + 2; sx < hw - 6; sx += 12) ctx.fillRect(cx + sx, y + hh - 5, 8, 5);
+            // Draped golden tinsel & glossy ornaments
+            const bCols = ["#ff5e6c","#ffd84a","#72e8ff","#ea80fc","#4ef28f","#ffffff"];
+            for (let bx = -hw + 12; bx <= hw - 12; bx += 16) {
+              const by = y + Math.round(hh * 0.52 + Math.sin(bx * 0.11) * 7);
+              ctx.fillStyle = "#f2c464"; ctx.fillRect(cx + bx - 6, by + 2, 12, 2);
+              const col = bCols[Math.abs(Math.floor(t * 2.5 + bx + ti)) % bCols.length];
+              ctx.fillStyle = INK; ctx.fillRect(cx + bx - 4, by - 4, 8, 8);
+              ctx.fillStyle = col; ctx.fillRect(cx + bx - 3, by - 3, 6, 6);
+              ctx.fillStyle = "#fff"; ctx.fillRect(cx + bx - 2, by - 2, 2, 2);
             }
             y -= hh - 10;
           });
-          ctx.fillStyle = "rgba(255,224,102,0.24)"; ctx.fillRect(cx - 28, y - 22, 56, 56);
+          // Radiant pixel star bloom
+          ctx.fillStyle = "rgba(255,224,102,0.18)"; ctx.fillRect(cx - 38, y - 30, 76, 76);
+          ctx.fillStyle = "rgba(255,235,150,0.28)"; ctx.fillRect(cx - 24, y - 18, 48, 52);
+          ctx.fillStyle = INK; ctx.fillRect(cx - 8, y - 12, 16, 36); ctx.fillRect(cx - 18, y - 2, 36, 16);
           ctx.fillStyle = "#ffd84a"; ctx.fillRect(cx - 6, y - 10, 12, 32); ctx.fillRect(cx - 16, y, 32, 12);
           ctx.fillStyle = "#fff8cc"; ctx.fillRect(cx - 4, y - 4, 8, 20); ctx.fillRect(cx - 10, y + 2, 20, 8);
-          [[-50,6,22,18,"#d94350","#ffd84a"],[-26,10,18,14,"#3a7bd5","#fff"],[12,8,24,16,"#2b9e63","#ff5e6c"],[40,6,20,18,"#9c4dcc","#ffd84a"]].forEach(([gx, gy, gw, gh, c1, c2]) => {
+          // Outlined wrapped gifts
+          [[-52,6,22,18,"#d94350","#ffd84a"],[-26,10,18,14,"#3a7bd5","#fff"],[12,8,24,16,"#2b9e63","#ff5e6c"],[40,6,20,18,"#9c4dcc","#ffd84a"]].forEach(([gx, gy, gw, gh, c1, c2]) => {
+            ctx.fillStyle = INK; ctx.fillRect(cx + gx - 1, cy + gy - 1, gw + 2, gh + 2);
             ctx.fillStyle = c1; ctx.fillRect(cx + gx, cy + gy, gw, gh);
             ctx.fillStyle = c2; ctx.fillRect(cx + gx + Math.floor(gw / 2) - 2, cy + gy, 4, gh); ctx.fillRect(cx + gx, cy + gy + Math.floor(gh / 2) - 2, gw, 4);
+            ctx.fillStyle = "#fff"; ctx.fillRect(cx + gx + Math.floor(gw / 2) - 3, cy + gy - 3, 6, 3);
           });
         }});
 
         list.push({ y: CAMPFIRE.y + 8, draw: () => {
           const { x: fx, y: fy } = CAMPFIRE;
-          ctx.fillStyle = "rgba(255,140,50,0.22)"; ctx.fillRect(fx - 38, fy - 26, 76, 50);
+          ctx.fillStyle = "rgba(255,140,50,0.16)"; ctx.fillRect(fx - 54, fy - 38, 108, 72);
+          ctx.fillStyle = "rgba(255,180,70,0.24)"; ctx.fillRect(fx - 34, fy - 22, 68, 44);
+          ctx.fillStyle = INK; ctx.fillRect(fx - 21, fy - 11, 42, 20);
           ctx.fillStyle = "#6d7fa3"; ctx.fillRect(fx - 20, fy - 10, 40, 18);
+          ctx.fillStyle = "#8ca0c4"; ctx.fillRect(fx - 18, fy - 9, 10, 5); ctx.fillRect(fx + 6, fy - 8, 10, 5);
+          ctx.fillStyle = "#4d2c1b"; ctx.fillRect(fx - 12, fy - 4, 24, 6);
           const fh = 16 + Math.round(Math.sin(t * 15) * 4);
-          ctx.fillStyle = "#ff6d24"; ctx.fillRect(fx - 8, fy - fh, 16, fh);
-          ctx.fillStyle = "#ffe866"; ctx.fillRect(fx - 4, fy - fh + 4, 8, fh - 4);
+          ctx.fillStyle = "#ff6d24"; ctx.fillRect(fx - 9, fy - fh, 18, fh);
+          ctx.fillStyle = "#ffb830"; ctx.fillRect(fx - 6, fy - fh + 3, 12, fh - 3);
+          ctx.fillStyle = "#fff2a6"; ctx.fillRect(fx - 3, fy - fh + 7, 6, fh - 7);
+          if (Math.random() < 0.28) embers.push({ x: fx + (Math.random() - 0.5) * 14, y: fy - fh, vy: -0.7 - Math.random() * 0.5, vx: (Math.random() - 0.5) * 0.5, life: 1 });
         }});
 
         SNOWMEN.forEach(s => list.push({ y: s.y, draw: () => {
-          ctx.fillStyle = "rgba(10,18,40,0.2)"; ctx.fillRect(s.x - 10, s.y - 2, 20, 5);
+          ctx.fillStyle = "rgba(18,24,43,0.25)"; ctx.fillRect(s.x - 11, s.y - 2, 22, 6);
+          ctx.fillStyle = INK; ctx.fillRect(s.x - 10, s.y - 17, 20, 18); ctx.fillRect(s.x - 7, s.y - 29, 14, 13);
           ctx.fillStyle = "#eef6ff"; ctx.fillRect(s.x - 9, s.y - 16, 18, 16); ctx.fillRect(s.x - 6, s.y - 28, 12, 12);
-          ctx.fillStyle = "#d94350"; ctx.fillRect(s.x - 7, s.y - 17, 14, 3);
+          ctx.fillStyle = "#c8ddf5"; ctx.fillRect(s.x + 5, s.y - 16, 4, 16);
+          ctx.fillStyle = "#d94350"; ctx.fillRect(s.x - 7, s.y - 17, 14, 3); ctx.fillRect(s.x + 3, s.y - 14, 3, 7);
           ctx.fillStyle = "#f29435"; ctx.fillRect(s.x + 1, s.y - 23, 6, 2);
-          ctx.fillStyle = "#262b40"; ctx.fillRect(s.x - 7, s.y - 30, 14, 2); ctx.fillRect(s.x - 5, s.y - 38, 10, 8);
+          ctx.fillStyle = INK; ctx.fillRect(s.x - 8, s.y - 31, 16, 3); ctx.fillRect(s.x - 6, s.y - 39, 12, 9);
+          ctx.fillStyle = "#262b40"; ctx.fillRect(s.x - 5, s.y - 38, 10, 8);
+          ctx.fillStyle = "#d94350"; ctx.fillRect(s.x - 5, s.y - 33, 10, 2);
         }}));
 
         PINES.forEach(p => list.push({ y: p.y, draw: () => drawPine(p, t) }));
@@ -761,7 +1024,6 @@
           }
         }
 
-        // Solid AABB axis-sliding movement!
         if (stepX !== 0 || stepY !== 0) {
           const prevX = myX, prevY = myY;
           if (!hitsAny(myX + stepX, myY)) myX += stepX;
@@ -769,7 +1031,6 @@
           moving = (myX !== prevX || myY !== prevY);
           if (!moving) { targetX = null; targetY = null; }
         }
-
         if (moving) {
           if (nowMs - lastFoot > 120) {
             lastFoot = nowMs;
@@ -779,7 +1040,6 @@
           if (nowMs - myWalk > 85) { myWalk = nowMs; sendState(); }
         }
 
-        // Smooth bounded camera
         const wantX = Math.max(0, Math.min(WORLD_W - VIEW_W, myX - VIEW_W / 2));
         const wantY = Math.max(0, Math.min(WORLD_H - VIEW_H, myY - VIEW_H / 2));
         camX += (wantX - camX) * 0.16;
@@ -797,41 +1057,37 @@
         ctx.save();
         ctx.translate(-Math.round(camX), -Math.round(camY));
 
-        // Snow ground
-        ctx.fillStyle = "#d8e7fa"; ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-        // Subtle wooden perimeter fence inside forest border
-        ctx.strokeStyle = "#6e462f"; ctx.lineWidth = 4;
-        ctx.strokeRect(86, 94, WORLD_W - 172, WORLD_H - 154);
+        // Blit ultra-detailed pre-baked pixel terrain!
+        if (terrain && ctx.drawImage) {
+          ctx.drawImage(terrain, Math.round(camX), Math.round(camY), VIEW_W, VIEW_H, Math.round(camX), Math.round(camY), VIEW_W, VIEW_H);
+        } else {
+          ctx.fillStyle = "#b8cbe6"; ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+        }
 
-        // Roads (exact same array as minimap!)
-        ROADS.forEach(r => {
-          ctx.fillStyle = "#8a9ebf"; ctx.fillRect(r.x, r.y, r.w, r.h);
-          ctx.fillStyle = "#a5b7d4"; ctx.fillRect(r.x + 8, r.y + 8, r.w - 16, r.h - 16);
-        });
-
-        // Skateable frozen lakes
+        // Animated shimmering highlights on frozen lakes
         LAKES.forEach(l => {
-          ctx.fillStyle = "#6bb5eb"; ctx.fillRect(l.x, l.y, l.w, l.h);
-          ctx.fillStyle = "#92ccf5"; ctx.fillRect(l.x + 12, l.y + 12, l.w - 24, l.h - 24);
-          ctx.fillStyle = "#dff4ff";
-          ctx.fillRect(l.x + 28 + Math.round(Math.sin(t) * 6), l.y + 42, 48, 6);
-          ctx.fillRect(l.x + l.w - 92, l.y + l.h - 48, 52, 6);
+          ctx.fillStyle = "rgba(255,255,255,0.28)";
+          const sx = Math.round(l.x + 30 + Math.sin(t * 1.4) * 14);
+          ctx.fillRect(sx, l.y + 44, 34, 4);
         });
 
         // Footprints
         for (let i = footprints.length - 1; i >= 0; i--) {
           const fp = footprints[i]; fp.life -= 0.009;
           if (fp.life <= 0) { footprints.splice(i, 1); continue; }
-          ctx.fillStyle = `rgba(95,125,175,${fp.life * 0.5})`;
+          ctx.fillStyle = `rgba(92,118,160,${fp.life * 0.55})`;
           ctx.fillRect(Math.round(fp.x - 4), Math.round(fp.y - 2), 3, 2);
           ctx.fillRect(Math.round(fp.x + 2), Math.round(fp.y - 1), 3, 2);
         }
 
-        // Streetlamps
+        // Detailed Victorian-style pixel streetlamps
         LAMPS.forEach(([lx, ly]) => {
-          ctx.fillStyle = "#26304a"; ctx.fillRect(lx - 2, ly - 34, 4, 34);
-          ctx.fillStyle = "rgba(255,220,105,0.2)"; ctx.fillRect(lx - 14, ly - 46, 28, 26);
-          ctx.fillStyle = "#ffe87a"; ctx.fillRect(lx - 4, ly - 38, 8, 8);
+          ctx.fillStyle = INK; ctx.fillRect(lx - 3, ly - 38, 6, 38);
+          ctx.fillStyle = "#2b3654"; ctx.fillRect(lx - 2, ly - 37, 4, 36);
+          ctx.fillStyle = "rgba(255,220,110,0.2)"; ctx.fillRect(lx - 20, ly - 52, 40, 32);
+          ctx.fillStyle = "#ffe87a"; ctx.fillRect(lx - 5, ly - 44, 10, 8);
+          ctx.fillStyle = "#fff8cc"; ctx.fillRect(lx - 3, ly - 42, 6, 4);
+          ctx.fillStyle = INK; ctx.fillRect(lx - 6, ly - 46, 12, 2);
         });
 
         const chars = [
@@ -841,22 +1097,28 @@
         ];
         drawWorldObjects(t, chars);
 
-        // Chimney smoke
+        // Chimney smoke & campfire embers
         for (let i = smoke.length - 1; i >= 0; i--) {
-          const s = smoke[i]; s.y += s.vy; s.s += 0.08; s.life -= 0.015;
+          const s = smoke[i]; s.y += s.vy; s.x += Math.sin(t + i) * 0.12; s.s += 0.08; s.life -= 0.015;
           if (s.life <= 0) { smoke.splice(i, 1); continue; }
-          ctx.fillStyle = `rgba(220,232,248,${s.life * 0.5})`;
+          ctx.fillStyle = `rgba(225,235,250,${s.life * 0.55})`;
           ctx.fillRect(Math.round(s.x), Math.round(s.y), Math.round(s.s), Math.round(s.s));
+        }
+        for (let i = embers.length - 1; i >= 0; i--) {
+          const e = embers[i]; e.y += e.vy; e.x += e.vx; e.life -= 0.024;
+          if (e.life <= 0) { embers.splice(i, 1); continue; }
+          ctx.fillStyle = `rgba(255,216,74,${e.life})`;
+          ctx.fillRect(Math.round(e.x), Math.round(e.y), 3, 3);
         }
 
         ctx.restore();
 
-        // Screen snow
+        // Cozy atmospheric screen-space snow + subtle twilight tint
         snow.forEach(s => {
           s.y += s.vy; s.x += s.vx;
           if (s.y > VIEW_H) { s.y = -4; s.x = Math.random() * VIEW_W; }
           if (s.x < 0) s.x = VIEW_W; if (s.x > VIEW_W) s.x = 0;
-          ctx.fillStyle = "rgba(255,255,255,0.8)";
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
           ctx.fillRect(Math.round(s.x), Math.round(s.y), s.s, s.s);
         });
 
