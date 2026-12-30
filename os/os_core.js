@@ -128,6 +128,7 @@
     iconGrid.innerHTML = "";
     const list = getSortedFilteredApps();
     const pxSz = osState.iconSize === "sm" ? 32 : osState.iconSize === "lg" ? 48 : 40;
+    const frag = document.createDocumentFragment();
     for (const app of list) {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -146,8 +147,9 @@
         btn.classList.add("selected");
         openApp(app.id);
       });
-      iconGrid.appendChild(btn);
+      frag.appendChild(btn);
     }
+    iconGrid.appendChild(frag);
   }
 
   /* ---- Multi-Window Manager ---- */

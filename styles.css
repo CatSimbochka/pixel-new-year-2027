@@ -108,6 +108,8 @@ body.reduce-motion .os-bulb { animation: none; }
   font-family: var(--font-ui); font-size: 12px; font-weight: 600;
   text-align: center; text-shadow: 1px 2px 0 #070a17, -1px 0 0 #070a17;
   transition: transform 0.08s steps(2), background 0.08s;
+  content-visibility: auto;
+  contain-intrinsic-size: 84px 82px;
 }
 .os-desk-icon:hover {
   background: rgba(242, 196, 100, 0.2); border-color: var(--accent);
