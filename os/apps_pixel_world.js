@@ -415,6 +415,7 @@
     "https://unpkg.com/mqtt/dist/mqtt.min.js"
   ];
   const MQTT_BROKERS = [
+    { name: "InstaBox",  url: "wss://8090-agricreggysn6ms2wes3iy7ize.instabox.tech/mqtt" },
     { name: "EMQX-CN",   url: "wss://broker-cn.emqx.io:8084/mqtt" },
     { name: "EMQX",      url: "wss://broker.emqx.io:8084/mqtt" },
     { name: "Mosquitto", url: "wss://test.mosquitto.org:8081/mqtt" },
