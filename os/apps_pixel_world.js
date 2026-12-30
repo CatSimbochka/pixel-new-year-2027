@@ -476,6 +476,7 @@
       let myMsg = "", myMsgUntil = 0;
       let myEmote = "", myEmoteUntil = 0;
       let myFacing = 1;
+      let myZ = 0, myVZ = 0;
       let myWalk = 0, lastFoot = 0;
       let alive = true;
 
@@ -615,7 +616,7 @@
           <div class="mixer-row pw-bar pw-districts" style="padding:3px 8px;background:#111830;border-bottom:2px solid var(--shadow-px);align-items:center">
             ${DISTRICTS.map((d, i) => `<button type="button" class="px-btn-sm pw-tp" data-x="${d.x}" data-y="${d.y}" title="Телепорт (клавиша ${i + 1})">[${i + 1}] ${d.label}</button>`).join("")}
             <button type="button" class="px-btn-sm" id="pwOrangeCnt" title="Собранные мандарины" style="background:#3d2410;color:#ffb84d;font-weight:700">🍊 ${myOranges}</button>
-            <button type="button" class="px-btn-sm" id="pwSnowBtn" title="Бросить снежок (клавиша Пробел)" style="background:#1c3d5e;color:#fff;font-weight:700">❄ [Space]</button>
+            <button type="button" class="px-btn-sm" id="pwSnowBtn" title="Бросить снежок (клавиша Q)" style="background:#1c3d5e;color:#fff;font-weight:700">❄ [Q]</button>
             <button type="button" class="px-btn-sm" id="pwTalkBtn" title="Взаимодействовать / говорить (клавиша E)" style="background:#2b6b52;color:#fff;font-weight:700">💬 [E]</button>
             <button type="button" class="px-btn-sm" id="pwTurboBtn" title="Бег 2× (Shift или клавиша T)">⚡ [T]</button>
             <button type="button" class="px-btn-sm" id="pwMapBtn" style="background:var(--accent);color:#0d1328;font-weight:700" title="Карта 1:1 (клавиша M)">🗺 [M]</button>
@@ -1118,6 +1119,12 @@
         toggleMap(false);
       });
 
+      function doJump() {
+        if (myZ > 0.5) return;
+        myVZ = 5.6;
+        burst(myX, myY, "#eef6ff", 6);
+        if (A && A.sfx && A.sfx.tick) A.sfx.tick();
+      }
       const keys = new Set();
       const onKeyDown = (e) => {
         const tag = document.activeElement && document.activeElement.tagName;
@@ -1138,7 +1145,8 @@
           if (d) { teleportSafe(d.x, d.y); myMsg = d.label; myMsgUntil = Date.now() + 2000; }
           return;
         }
-        if (k === " ") { e.preventDefault(); throwSnowball(); return; }
+        if (k === " ") { e.preventDefault(); doJump(); return; }
+        if (k === "q") { throwSnowball(); return; }
         if (k === "e") {
           if (activeDlgNpc) closeDialogue();
           else interactNearest();
@@ -1320,12 +1328,15 @@
       }
 
       function drawCharacter(p, t, isMe) {
-        const x = Math.round(p.x), y = Math.round(p.y);
-        const bob = p.moving ? Math.sin(t * 14) * 2.2 : Math.sin(t * 3 + x) * 0.5;
+        const x = Math.round(p.x), gy = Math.round(p.y);
+        const z = Math.round(p.z || 0);
+        const y = gy - z;
+        const bob = z > 0 ? 0 : (p.moving ? Math.sin(t * 14) * 2.2 : Math.sin(t * 3 + x) * 0.5);
         const dark = shadeHex(p.col, -42), lite = shadeHex(p.col, 36);
-        const step = p.moving ? Math.round(Math.sin(t * 14) * 3) : 0;
-
-        ctx.fillStyle = "rgba(16,22,43,0.34)"; ctx.fillRect(x - 10, y - 2, 20, 6);
+        const step = z > 0 ? 2 : (p.moving ? Math.round(Math.sin(t * 14) * 3) : 0);
+        const shScale = Math.max(0.45, 1 - z * 0.018);
+        const shW = Math.round(20 * shScale);
+        ctx.fillStyle = "rgba(16,22,43,0.34)"; ctx.fillRect(x - Math.floor(shW / 2), gy - 2, shW, 6);
         if (p.hat === "cat") { ctx.fillStyle = INK; ctx.fillRect(x - 13 * (p.facing >= 0 ? 1 : -1) - 1, y - 15 + bob, 6, 10); ctx.fillStyle = p.col; ctx.fillRect(x - 13 * (p.facing >= 0 ? 1 : -1), y - 14 + bob + Math.round(Math.sin(t * 6) * 2), 4, 8); }
         if (p.hat === "hero") { ctx.fillStyle = INK; ctx.fillRect(x - 11, y - 23 + bob, 22, 19); ctx.fillStyle = "#ad2d42"; ctx.fillRect(x - 10, y - 22 + bob, 20, 17); ctx.fillStyle = "#ff6e82"; ctx.fillRect(x - 11 * (p.facing >= 0 ? 1 : -1), y - 21 + bob, 5, 14); }
         ctx.fillStyle = INK; ctx.fillRect(x - 7, y - 9 + step, 6, 9); ctx.fillRect(x + 1, y - 9 - step, 6, 9);
@@ -1738,10 +1749,18 @@
           }
         }
 
+        if (myZ > 0 || myVZ > 0) {
+          myZ += myVZ;
+          myVZ -= 0.36;
+          if (myZ <= 0) {
+            myZ = 0; myVZ = 0;
+            burst(myX, myY, "#eef6ff", 4);
+          }
+        }
         const chars = [
           ...npcs,
           ...Array.from(peers.values()),
-          { id: myId, nick: myNick, col: myCol, hat: myHat, x: myX, y: myY, facing: myFacing, moving, msg: myMsg, msgUntil: myMsgUntil, emote: myEmote, emoteUntil: myEmoteUntil, isMe: true }
+          { id: myId, nick: myNick, col: myCol, hat: myHat, x: myX, y: myY, z: myZ, facing: myFacing, moving, msg: myMsg, msgUntil: myMsgUntil, emote: myEmote, emoteUntil: myEmoteUntil, isMe: true }
         ];
         // Draw pickable glowing mandarins on the ground
         mandarins.forEach(m => {
