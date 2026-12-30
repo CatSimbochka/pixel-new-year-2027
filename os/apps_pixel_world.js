@@ -12,6 +12,7 @@
   const STORE_NICK = "pixel_ny_world_nick_v1";
   const STORE_COL = "pixel_ny_world_col_v1";
   const STORE_HAT = "pixel_ny_world_hat_v1";
+  const STORE_CHAT = "pixel_ny_world_chat_v1";
   const TOPIC = "pixel-ny-2027/pixel-world/v1";
 
   const COLORS = ["#ff5e6c", "#4ef28f", "#72e8ff", "#ffd84a", "#ea80fc", "#f29435", "#6aa8ff", "#ffadc6"];
@@ -67,7 +68,8 @@
 
       // Remote players map: id -> { id, nick, col, hat, x, y, tx, ty, msg, msgUntil, emote, emoteUntil, facing, seen }
       const peers = new Map();
-      const chatFeed = [];
+      let chatFeed = [];
+      try { chatFeed = JSON.parse(safeGet(STORE_CHAT, "[]")) || []; } catch { chatFeed = []; }
 
       // Ambient friendly NPC Santa standing by the tree
       const npc = { x: 280, y: 196, nick: "Дед Мороз", col: "#d94350", hat: "santa", msg: "", msgUntil: 0 };
@@ -102,6 +104,8 @@
           <span id="pwLastChat" style="margin-left:auto;font-size:12px;color:var(--txt-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%"></span>
         </div>
 
+        <div id="pwChatLog" style="max-height:76px;overflow-y:auto;padding:4px 8px;background:#0d1328;border-top:2px solid var(--shadow-px);font-size:12px;line-height:1.35"></div>
+
         <div class="app-form-row" style="background:var(--bg-elev)">
           <input id="pwInput" class="px-input" placeholder="Сказать всем (появится пузырь над головой)..." maxlength="120" />
           <button type="button" class="px-btn accent" id="pwSend">Сказать ►</button>
@@ -112,7 +116,23 @@
       const ctx = cv.getContext("2d");
       const statusEl = body.querySelector("#pwStatus");
       const lastChatEl = body.querySelector("#pwLastChat");
+      const chatLogEl = body.querySelector("#pwChatLog");
       const inputEl = body.querySelector("#pwInput");
+
+      function renderChatLog() {
+        if (!chatLogEl) return;
+        if (!chatFeed.length) {
+          chatLogEl.innerHTML = `<span style="color:var(--txt-dim)">История чата пуста — напиши первое сообщение!</span>`;
+          return;
+        }
+        chatLogEl.innerHTML = chatFeed.map(m =>
+          `<div><span style="color:var(--txt-dim);font-size:10px">[${OS.esc(m.ts || "--:--")}]</span> <b style="color:var(--accent)">${OS.esc(m.who)}:</b> ${OS.esc(m.msg)}</div>`
+        ).join("");
+        chatLogEl.scrollTop = chatLogEl.scrollHeight;
+        const last = chatFeed[chatFeed.length - 1];
+        if (last && lastChatEl) lastChatEl.textContent = `${last.who}: ${last.msg}`;
+      }
+      renderChatLog();
 
       // Snow particles
       const snow = Array.from({ length: 65 }, () => ({
@@ -188,9 +208,11 @@
       }
 
       function pushFeed(who, txt) {
-        chatFeed.push(`${who}: ${txt}`);
-        if (chatFeed.length > 30) chatFeed.shift();
-        lastChatEl.textContent = `${who}: ${txt}`;
+        const ts = new Date().toTimeString().slice(0, 5);
+        chatFeed.push({ who, msg: txt, ts });
+        if (chatFeed.length > 100) chatFeed.shift();
+        safeSet(STORE_CHAT, JSON.stringify(chatFeed));
+        renderChatLog();
       }
 
       if (bc) {
