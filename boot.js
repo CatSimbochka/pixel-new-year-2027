@@ -1,12 +1,50 @@
 /* ============================================================================
-   boot.js — Boots Pixel Village OS 2027 (50 Apps + 100 Features + 1000 CMD)
+   boot.js — Boots in PURE cmdmode (only letters!)
+   Type `desktopmode` to launch Pixel Village OS 2027 Desktop (105 Apps + 300 Features)
+   Type `cmdmode` to return to the clean fullscreen cmd.exe console!
    ============================================================================ */
 (function () {
   window.addEventListener("DOMContentLoaded", () => {
     const E = window.NYEngine;
     const OS = window.NYOS;
+    const desktopEl = document.getElementById("desktop");
+    const fsHost = document.getElementById("cmdFullscreenHost");
+    const mount = document.getElementById("cmdShellMount");
+    const parking = document.getElementById("cmdParking");
+    let osInitialized = false;
 
-    // 1. Initialize CMD engine (1000 commands preserved inside its OS window!)
+    function enterCmd() {
+      if (desktopEl) desktopEl.classList.add("hidden");
+      if (fsHost && mount) {
+        fsHost.classList.remove("hidden");
+        mount.classList.remove("hidden");
+        fsHost.appendChild(mount);
+      }
+      if (E.focusInput) setTimeout(() => E.focusInput(), 40);
+      if (window.NYFX && window.NYFX.resize) setTimeout(() => window.NYFX.resize(), 40);
+    }
+
+    function enterDesktop() {
+      if (fsHost) fsHost.classList.add("hidden");
+      if (parking && mount) {
+        parking.appendChild(mount);
+        mount.classList.add("hidden");
+      }
+      if (desktopEl) desktopEl.classList.remove("hidden");
+      if (!osInitialized) {
+        osInitialized = true;
+        OS.init();
+      }
+      OS.toast(
+        "★ Рабочий стол открыт!",
+        `Готово: ${OS.appOrder.length} приложений • ${OS.featureOrder.length} функций • ${E.cmdOrder.length} команд cmd`,
+        "ok"
+      );
+    }
+
+    window.NYOSMode = { enterCmd, enterDesktop };
+
+    // 1. Initialize CMD engine (1000 commands preserved!)
     E.init();
 
     // Helpful aliases (primary command count stays EXACTLY 1000)
@@ -39,23 +77,37 @@
     E.alias("cat", "catart");
     E.alias("drum", "drumhit");
 
-    const total = E.cmdOrder.length;
-    E.printHtml(`<div class="pixel-banner">★ PIXEL NEW YEAR CMD 2027 ★</div>`);
-    E.print("Microsoft Windows [Pixel Village OS 2027]", "fg-b");
-    E.printAscii([
-      "   ★    ╔══════════════════════════════════════════════╗",
-      "  /.\\   ║  ПОДКЛЮЧЕНО КОМАНД: " + String(total).padEnd(4) + " / 1000 [OK]         ║",
-      " /o..\\  ║  ДО 2027 ГОДА: " + E.timeTo2027().slice(0, 28).padEnd(28) + "  ║",
-      "/*..o.\\ ╚══════════════════════════════════════════════╝"
-    ], "fg-e");
-    E.printHtml(`<span class="fg-7">Попробуй: </span>` + ["help", "list", "salute", "tree", "snake", "kuranty", "aurora", "sleigh", "bsod", "surprise"].map(c => E.printCmdLink(c, c, "fg-a")).join("  "));
+    // Register mode switchers directly on E.commands so primary cmdOrder stays 1000!
+    E.commands.set("desktopmode", {
+      name: "desktopmode",
+      cat: "Система",
+      desc: "Запустить рабочий стол Pixel Village OS 2027",
+      fn: () => {
+        E.print("Запуск рабочего стола Pixel Village OS 2027...", "fg-7");
+        setTimeout(() => enterDesktop(), 120);
+      }
+    });
+    E.commands.set("cmdmode", {
+      name: "cmdmode",
+      cat: "Система",
+      desc: "Вернуться в чистую консоль cmd.exe",
+      fn: () => {
+        enterCmd();
+        E.print("Режим чистой консоли cmd.exe. Введите desktopmode для рабочего стола.", "fg-7");
+      }
+    });
 
-    // 2. Boot full Pixel Village OS Desktop (50 Apps + 100 New Features!)
-    OS.init();
-    OS.toast(
-      "★ С наступающим 2027!",
-      `Готово: ${OS.appOrder.length} приложений • ${OS.featureOrder.length} функций • ${total} команд cmd`,
-      "ok"
-    );
+    // Pure text-only boot banner (NO decorations, NO desktop chrome!)
+    E.print("Microsoft Windows [Version 10.0.2027]");
+    E.print("(c) Pixel New Year Terminal. Все права защищены.");
+    E.print("");
+    E.print("Загружено команд: " + E.cmdOrder.length);
+    E.print("Введите desktopmode для запуска рабочего стола.");
+    E.print("Введите cmdmode внутри ОС, чтобы вернуться обратно.");
+    E.print("Введите help для списка команд.");
+    E.print("");
+
+    // Boot cleanly into cmdmode ONLY
+    enterCmd();
   });
 })();

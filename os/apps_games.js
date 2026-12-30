@@ -537,16 +537,31 @@
   });
 
   reg({
-    id: "quiz", name: "Викторина (50)", icon: "quiz", category: "Игры",
-    desc: "50 настоящих вопросов о Новом годе, фильмах и традициях!", w: 510, h: 360,
+    id: "quiz", name: "Викторина (50→10)", icon: "quiz", category: "Игры",
+    desc: "Из 50 вопросов выбираются случайные 10 — каждый раз новый порядок вопросов и ответов!", w: 510, h: 380,
     render(body) {
-      const pool = (C().quiz || [{ q: "Какой год наступает после 2026?", opts: ["2027","2028"], a: 0 }]).slice().sort(() => Math.random() - 0.5).slice(0, 10);
-      let idx = 0, score = 0;
+      const fy = (arr) => {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      };
+      const pickPool = () => {
+        const bank = (C().quiz && C().quiz.length) ? C().quiz : [{ q: "Какой год наступает после 2026?", opts: ["2027","2028","2025","2029"], a: 0 }];
+        return fy(bank).slice(0, Math.min(10, bank.length)).map(item => {
+          const tagged = item.opts.map((text, idx) => ({ text, ok: idx === item.a }));
+          const sh = fy(tagged);
+          return { q: item.q, opts: sh.map(x => x.text), a: sh.findIndex(x => x.ok) };
+        });
+      };
+      let pool = pickPool(), idx = 0, score = 0;
       const show = () => {
         if (idx >= pool.length) {
           setBest("quiz", score);
-          body.innerHTML = `<div class="app-pad center-col"><h2>Счёт: ${score}/${pool.length} 🎉</h2><div class="app-status">Рекорд: ${getBest("quiz")}/10</div><button class="px-btn accent" id="qzR">Новые 10 вопросов</button></div>`;
-          body.querySelector("#qzR").onclick = () => { OS.closeWindow("quiz"); OS.openApp("quiz"); };
+          body.innerHTML = `<div class="app-pad center-col"><h2>Счёт: ${score}/${pool.length} 🎉</h2><div class="app-status">Рекорд: ${getBest("quiz")}/10 • Банк: ${(C().quiz || []).length} вопросов</div><button class="px-btn accent" id="qzR">Новые 10 случайных</button></div>`;
+          body.querySelector("#qzR").onclick = () => { pool = pickPool(); idx = 0; score = 0; show(); };
           return;
         }
         const cur = pool[idx];

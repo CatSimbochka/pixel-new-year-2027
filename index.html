@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>★ Pixel Village OS 2027 — 104 Приложения • 300 Функций • 1000 Команд • 1M + 2M ★</title>
+  <title>★ Pixel Village OS 2027 — 105 Приложений • 300 Функций • 1000 Команд • 1M + 2M ★</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
@@ -15,8 +15,11 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-theme="twilight">
-  <!-- Full-viewport High-Craft 16-bit Animated Pixel Winter Village Desktop -->
-  <div id="desktop" class="desktop">
+  <!-- Pure fullscreen CMD mode host (default on load -> type 'desktopmode' to open Desktop!) -->
+  <div id="cmdFullscreenHost" class="cmd-fullscreen-host"></div>
+
+  <!-- Full-viewport High-Craft 16-bit Animated Pixel Winter Village Desktop (opens via 'desktopmode') -->
+  <div id="desktop" class="desktop hidden">
     <canvas id="wpCanvas" class="wp-canvas" aria-hidden="true"></canvas>
 
     <!-- Soft top fairy-light garland -->
@@ -26,7 +29,7 @@
     <nav class="desk-topbar" aria-label="Категории приложений">
       <div class="desk-brand">★ PIXEL OS 2027</div>
       <div class="desk-filters">
-        <button type="button" class="desk-filter-btn active" data-cat="all">Все (104)</button>
+        <button type="button" class="desk-filter-btn active" data-cat="all">Все (105)</button>
         <button type="button" class="desk-filter-btn" data-cat="Творчество">Творчество</button>
         <button type="button" class="desk-filter-btn" data-cat="Игры">Игры</button>
         <button type="button" class="desk-filter-btn" data-cat="Музыка">Музыка</button>
@@ -38,7 +41,7 @@
     </nav>
 
     <!-- Handcrafted Pixel-Art Desktop App Icons -->
-    <main id="desktopGrid" class="desktop-grid size-md" aria-label="Рабочий стол — 104 приложения"></main>
+    <main id="desktopGrid" class="desktop-grid size-md" aria-label="Рабочий стол — 105 приложений"></main>
 
     <!-- Right-side Floating Widgets Dock -->
     <aside id="widgetDock" class="widget-dock" aria-label="Виджеты">
@@ -48,7 +51,7 @@
       </div>
       <div class="os-widget">
         <div class="w-head">❄ ПРОГРЕСС</div>
-        <div id="wStats" class="w-sub">0/104 прил. • 0/300 ф. • 100 🍊</div>
+        <div id="wStats" class="w-sub">0/105 прил. • 0/300 ф. • 100 🍊</div>
       </div>
       <div class="os-widget">
         <div class="w-head">► БЫСТРЫЙ ЗАПУСК</div>
@@ -72,11 +75,11 @@
       <div class="sm-head">
         <div>
           <div class="sm-brand">★ PIXEL VILLAGE OS 2027</div>
-          <div id="smProfileStats" class="sm-sub">Ур. 1 • 104 прил. • 300 функц. • 1000 cmd</div>
+          <div id="smProfileStats" class="sm-sub">Ур. 1 • 105 прил. • 300 функц. • 1000 cmd</div>
         </div>
       </div>
       <div class="sm-search-wrap">
-        <input id="startSearch" type="text" placeholder="Поиск среди 104 приложений..." autocomplete="off" />
+        <input id="startSearch" type="text" placeholder="Поиск среди 105 приложений..." autocomplete="off" />
       </div>
       <div id="startCats" class="sm-cats"></div>
       <div id="startList" class="sm-list"></div>
@@ -86,7 +89,7 @@
     <div id="spotlight" class="spotlight hidden" role="dialog" aria-label="Быстрый поиск">
       <div class="spot-box">
         <div class="spot-head">
-          <span>⌕ ПОИСК: 104 прил. + 300 функций + 1000 команд</span>
+          <span>⌕ ПОИСК: 105 прил. + 300 функций + 1000 команд</span>
           <button type="button" id="spotClose" class="px-btn-sm">×</button>
         </div>
         <input id="spotInput" type="text" placeholder="Введи: snake, обои, оливье, салют..." autocomplete="off" />
@@ -204,6 +207,7 @@
   <script src="os/apps_global_chat.js"></script>
   <script src="os/apps_pixel_world.js"></script>
   <script src="os/apps_videogen.js"></script>
+  <script src="os/apps_ny_browser.js"></script>
   <script src="os/new_500_data.js"></script>
   <script src="os/apps_new5.js"></script>
   <script src="os/new_500_wave2.js"></script>

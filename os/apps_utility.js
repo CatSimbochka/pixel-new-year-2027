@@ -33,27 +33,154 @@
     }
   });
 
-  // 28. Проводник Файлов
+  // 28. Проводник Файлов (Windows-стиль!)
   reg({
     id: "explorer", name: "Проводник", icon: "explorer", category: "Система",
-    desc: "Графический проводник по виртуальным новогодним папкам", w: 600, h: 410,
+    desc: "Полноценный проводник как в Windows: боковая панель, поиск, создание/удаление/редактирование файлов и скачивание!", w: 720, h: 480,
     render(body) {
       const V = window.NYVFS;
+      let hist = [V.getCwd()];
+      let hIdx = 0;
+      let selected = null;
+      let query = "";
+
+      const goPath = (path, push = true) => {
+        const res = V.cd(path);
+        if (!res.ok) { OS.toast("Проводник", res.error, "err"); return; }
+        selected = null;
+        if (push) {
+          hist = hist.slice(0, hIdx + 1);
+          hist.push(V.getCwd());
+          hIdx = hist.length - 1;
+        }
+        draw();
+      };
+
       const draw = () => {
-        const items = V.list() || [];
-        body.innerHTML = `<div class="app-toolbar"><button class="px-btn" id="exUp">⬆ Наверх</button><span class="game-stat">${V.getCwd()}</span></div>
-          <div class="explorer-split"><div class="ex-list" id="exList"></div><pre class="ex-preview" id="exPrev">Выбери файл для просмотра...</pre></div>`;
-        body.querySelector("#exUp").onclick = () => { V.cd(".."); draw(); };
-        const l = body.querySelector("#exList");
+        const cwd = V.getCwd();
+        const rawItems = V.list() || [];
+        const items = rawItems
+          .filter(it => !query || it.name.toLowerCase().includes(query.toLowerCase()))
+          .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name, "ru") : a.type === "dir" ? -1 : 1));
+        const quick = [
+          ["🏠 DedMoroz", "C:\\Users\\DedMoroz"],
+          ["🖥 Рабочий стол", "C:\\Users\\DedMoroz\\Desktop"],
+          ["📄 Документы", "C:\\Users\\DedMoroz\\Documents"],
+          ["🎁 Подарки", "C:\\Users\\DedMoroz\\Gifts"],
+          ["🎄 NewYear2027", "C:\\NewYear2027"],
+          ["⚙ System32", "C:\\Windows\\System32"],
+          ["💾 Диск C:\\", "C:\\"]
+        ];
+        body.innerHTML = `
+          <div class="app-toolbar" style="gap:4px">
+            <button class="px-btn-sm" id="exBack" title="Назад">◀</button>
+            <button class="px-btn-sm" id="exFwd" title="Вперёд">▶</button>
+            <button class="px-btn-sm" id="exUp" title="Вверх">⬆</button>
+            <button class="px-btn-sm" id="exRef" title="Обновить">↻</button>
+            <input id="exAddr" class="px-input" value="${OS.esc(cwd)}" style="font-family:var(--font-mono);font-size:12px" />
+            <input id="exQ" class="px-input" value="${OS.esc(query)}" placeholder="Поиск..." style="max-width:130px" />
+          </div>
+          <div class="mixer-row" style="padding:4px 8px;background:#111933;border-bottom:2px solid var(--shadow-px)">
+            <button class="px-btn-sm" id="exNewFile">+ Файл</button>
+            <button class="px-btn-sm" id="exNewDir">+ Папка</button>
+            <button class="px-btn-sm" id="exDel">🗑 Удалить</button>
+            <button class="px-btn-sm" id="exDl">⬇ Скачать</button>
+            <button class="px-btn-sm" id="exNote">📝 В Блокнот</button>
+            <button class="px-btn-sm" id="exCmd">▸ Открыть в CMD</button>
+          </div>
+          <div class="win-ex-grid" style="flex:1;display:grid;grid-template-columns:150px 1fr 220px;overflow:hidden;min-height:0">
+            <div style="border-right:2px solid var(--line-soft);background:#0f162e;overflow-y:auto;padding:4px">
+              <div style="font-size:10px;color:var(--accent);padding:4px 6px;font-weight:700">БЫСТРЫЙ ДОСТУП</div>
+              ${quick.map(([lbl, p]) => `<button type="button" class="ex-item" data-q="${OS.esc(p)}" style="width:100%">${lbl}</button>`).join("")}
+            </div>
+            <div class="ex-list" id="exList" style="border-right:2px solid var(--line-soft);overflow-y:auto"></div>
+            <div style="display:flex;flex-direction:column;padding:6px;gap:6px;background:#0b1124;min-height:0">
+              <div id="exMeta" style="font-size:11px;color:var(--accent);font-weight:700">${selected ? OS.esc(selected.name) : "Выбери файл"}</div>
+              <textarea id="exEdit" class="px-textarea" style="min-height:80px;font-family:var(--font-mono);font-size:12px" placeholder="Содержимое файла..."></textarea>
+              <button type="button" class="px-btn accent" id="exSave" ${selected && selected.type === "file" ? "" : "disabled"}>💾 Сохранить</button>
+            </div>
+          </div>
+          <div style="padding:3px 8px;background:#0e152b;border-top:2px solid var(--shadow-px);font-size:11px;color:var(--txt-dim)">
+            Элементов: ${items.length} • Путь: ${OS.esc(cwd)}
+          </div>
+        `;
+
+        body.querySelector("#exBack").onclick = () => { if (hIdx > 0) { hIdx--; goPath(hist[hIdx], false); } };
+        body.querySelector("#exFwd").onclick = () => { if (hIdx < hist.length - 1) { hIdx++; goPath(hist[hIdx], false); } };
+        body.querySelector("#exUp").onclick = () => goPath("..");
+        body.querySelector("#exRef").onclick = draw;
+        body.querySelector("#exAddr").onkeydown = (e) => { if (e.key === "Enter") goPath(e.target.value); };
+        body.querySelector("#exQ").oninput = (e) => { query = e.target.value; draw(); };
+        body.querySelectorAll("[data-q]").forEach(b => b.onclick = () => goPath(b.dataset.q));
+
+        const listEl = body.querySelector("#exList");
+        const editEl = body.querySelector("#exEdit");
+        const saveBtn = body.querySelector("#exSave");
+        const metaEl = body.querySelector("#exMeta");
+
+        const openSelectedFile = (it) => {
+          selected = it;
+          if (it.type === "dir") { goPath(it.name); return; }
+          const r = V.read(it.name);
+          metaEl.textContent = `${it.name} • ${it.size || 0} Б`;
+          editEl.value = r.ok ? r.content : r.error;
+          saveBtn.disabled = !r.ok;
+          listEl.querySelectorAll(".ex-item").forEach(x => x.style.background = x.dataset.n === it.name ? "#22305c" : "");
+        };
+
         items.forEach(it => {
-          const b = document.createElement("button"); b.className = "ex-item";
-          b.textContent = (it.type === "dir" ? "📁 " : "📄 ") + it.name;
-          b.onclick = () => {
-            if (it.type === "dir") { V.cd(it.name); draw(); }
-            else { const r = V.read(it.name); body.querySelector("#exPrev").textContent = r.ok ? r.content : r.error; }
-          };
-          l.appendChild(b);
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "ex-item"; b.dataset.n = it.name;
+          b.style.cssText = "display:flex;justify-content:space-between;width:100%;gap:6px";
+          if (selected && selected.name === it.name) b.style.background = "#22305c";
+          b.innerHTML = `<span>${it.type === "dir" ? "📁" : "📄"} ${OS.esc(it.name)}</span><span style="opacity:.6;font-size:11px">${it.type === "dir" ? "Папка" : (it.size || 0) + " Б"}</span>`;
+          b.onclick = () => openSelectedFile(it);
+          listEl.appendChild(b);
         });
+        if (!items.length) listEl.innerHTML = `<div class="app-hint">Папка пуста</div>`;
+
+        saveBtn.onclick = () => {
+          if (!selected || selected.type !== "file") return;
+          const r = V.write(selected.name, editEl.value);
+          if (r.ok) { OS.toast("Сохранено!", selected.name, "ok"); draw(); }
+          else OS.toast("Ошибка", r.error, "err");
+        };
+        body.querySelector("#exNewFile").onclick = () => {
+          const name = prompt("Имя нового файла (например note.txt):", "note.txt");
+          if (!name) return;
+          const r = V.write(name.trim(), "");
+          if (r.ok) { selected = { name: name.trim(), type: "file", size: 0 }; draw(); }
+          else OS.toast("Ошибка", r.error, "err");
+        };
+        body.querySelector("#exNewDir").onclick = () => {
+          const name = prompt("Имя новой папки:", "NewFolder");
+          if (!name) return;
+          const r = V.mkdir(name.trim());
+          if (r.ok) draw(); else OS.toast("Ошибка", r.error, "err");
+        };
+        body.querySelector("#exDel").onclick = () => {
+          if (!selected) { OS.toast("Выбери файл или папку"); return; }
+          const r = V.remove(selected.name);
+          if (r.ok) { OS.toast("Удалено", selected.name); selected = null; draw(); }
+          else OS.toast("Ошибка", r.error, "err");
+        };
+        body.querySelector("#exDl").onclick = () => {
+          if (!selected || selected.type !== "file") { OS.toast("Выбери файл для скачивания"); return; }
+          const r = V.read(selected.name);
+          if (!r.ok) return;
+          const a = document.createElement("a"); a.download = selected.name;
+          a.href = URL.createObjectURL(new Blob([r.content], { type: "text/plain" })); a.click();
+        };
+        body.querySelector("#exNote").onclick = () => {
+          if (!selected || selected.type !== "file") return;
+          const r = V.read(selected.name);
+          if (r.ok) { OS.state.notepadText = r.content; OS.save(); OS.openApp("notepad"); }
+        };
+        body.querySelector("#exCmd").onclick = () => {
+          if (window.NYOSMode) window.NYOSMode.enterCmd();
+          else OS.openApp("cmd");
+          if (window.NYEngine) setTimeout(() => window.NYEngine.execute("dir"), 80);
+        };
       };
       draw();
     }

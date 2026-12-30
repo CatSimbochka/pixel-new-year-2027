@@ -662,6 +662,35 @@ body.taskbar-top .start-menu { top: 52px; bottom: auto; }
   .pw-pad .px-btn-sm { height: 36px; font-size: 16px; }
   .pw-chatlog { max-height: 48px !important; font-size: 11px !important; }
   .pw-input-row { flex-wrap: nowrap !important; }
+  .win-ex-grid { grid-template-columns: 1fr !important; grid-template-rows: auto 1fr 180px !important; }
+}
+
+/* Pure Fullscreen CMD Mode (ONLY letters, zero OS chrome) */
+.cmd-fullscreen-host {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  background: #0c0c0c;
+  display: flex;
+  flex-direction: column;
+}
+.cmd-fullscreen-host .cmd-shell-mount {
+  background: #0c0c0c;
+  font-family: var(--font-mono);
+}
+.cmd-fullscreen-host .console-viewport {
+  background: #0c0c0c;
+  color: #cccccc;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  line-height: 1.4;
+  padding: 12px 14px 36px;
+}
+.cmd-fullscreen-host .prompt {
+  color: #cccccc;
+}
+.cmd-fullscreen-host .caret {
+  color: #ffffff;
 }
 
 @media (max-width: 420px) {

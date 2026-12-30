@@ -447,7 +447,16 @@
     w: 840,
     h: 600,
     render(body) {
-      const myId = "p_" + Math.random().toString(36).slice(2, 9);
+      let myId = "";
+      try {
+        myId = sessionStorage.getItem("pixel_ny_world_pid_v1") || "";
+        if (!myId) {
+          myId = "p_" + Math.random().toString(36).slice(2, 9);
+          sessionStorage.setItem("pixel_ny_world_pid_v1", myId);
+        }
+      } catch {
+        myId = "p_" + Math.random().toString(36).slice(2, 9);
+      }
       let myNick = safeGet(STORE_NICK, "Гость_" + Math.floor(10 + Math.random() * 89));
       let myCol = normHex(safeGet(STORE_COL, PRESET_COLORS[Math.floor(Math.random() * PRESET_COLORS.length)]));
       let myHat = safeGet(STORE_HAT, "santa");
@@ -837,6 +846,14 @@
         }
         // Instant discovery reply when a new player joins!
         if (data.t === "hello") sendState();
+        // Remove stale ghost with the exact same nickname from another socket
+        if (data.nick) {
+          peers.forEach((old, oid) => {
+            if (oid !== data.id && old.nick === data.nick && (now - old.seen > 4000)) {
+              peers.delete(oid);
+            }
+          });
+        }
         let p = peers.get(data.id);
         if (!p) {
           p = { id: data.id, nick: data.nick || "Игрок", col: normHex(data.col), hat: data.hat || "santa", x: data.x || 960, y: data.y || 745, tx: data.x || 960, ty: data.y || 745, facing: 1, msg: "", msgUntil: 0, emote: "", emoteUntil: 0, seen: now };
@@ -874,9 +891,15 @@
               clientId: "pw27_" + myId + "_" + Math.floor(Math.random() * 9999),
               clean: true,
               protocolVersion: 4,
-              keepalive: 30,
+              keepalive: 20,
               connectTimeout: 4500,
-              reconnectPeriod: 5000
+              reconnectPeriod: 5000,
+              will: {
+                topic: TOPIC,
+                payload: JSON.stringify({ t: "bye", id: myId }),
+                qos: 0,
+                retain: false
+              }
             });
             client = c;
             c.on("connect", () => {
@@ -1017,11 +1040,17 @@
         };
       });
 
+      const onLeave = () => {
+        publish({ t: "bye", id: myId });
+      };
+      window.addEventListener("pagehide", onLeave);
+      window.addEventListener("beforeunload", onLeave);
+
       const hb = setInterval(() => {
         if (!alive) return;
         sendState();
         const now = Date.now(); let changed = false;
-        peers.forEach((p, id) => { if (now - p.seen > 22000) { peers.delete(id); changed = true; } });
+        peers.forEach((p, id) => { if (now - p.seen > 9000) { peers.delete(id); changed = true; } });
         if (changed) updateStatus();
       }, 3000);
       const npcTimer = setInterval(() => {
@@ -1612,6 +1641,8 @@
         clearInterval(hb); clearInterval(npcTimer); clearInterval(fwTimer);
         window.removeEventListener("keydown", onKeyDown);
         window.removeEventListener("keyup", onKeyUp);
+        window.removeEventListener("pagehide", onLeave);
+        window.removeEventListener("beforeunload", onLeave);
         document.removeEventListener("fullscreenchange", onFsChange);
         if (isFS) { isFS = false; }
         publish({ t: "bye", id: myId });

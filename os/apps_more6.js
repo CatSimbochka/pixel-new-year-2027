@@ -197,7 +197,7 @@
         <div id="cvOut" class="calc-disp" style="text-align:center">50.0 °F</div>
       </div>`;
       const upd = () => {
-        const m = modes[body.querySelector("#cvMode").value];
+        const m = modes[body.querySelector("#cvMode").value] || modes.temp;
         body.querySelector("#cvOut").textContent = m[1](Number(body.querySelector("#cvVal").value) || 0);
       };
       body.querySelector("#cvMode").onchange = upd;
