@@ -548,7 +548,7 @@
     if (cd && window.NYEngine) cd.textContent = window.NYEngine.timeTo2027();
     const stats = document.getElementById("wStats");
     if (stats && window.NYEngine) {
-      stats.textContent = `${osState.openedApps.length}/50 прил. • ${osState.usedFeatures.length}/100 ф. • ${window.NYEngine.state.coins} 🍊`;
+      stats.textContent = `${osState.openedApps.length}/${appOrder.length} прил. • ${osState.usedFeatures.length}/${featureOrder.length} ф. • ${window.NYEngine.state.coins} 🍊`;
     }
   }
 

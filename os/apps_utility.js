@@ -294,9 +294,9 @@
       const E = window.NYEngine;
       const slides = [
         { bg: "#2e1a47", t: "ТВОЙ 2026", s: "Маленький итог большого года ✨" },
-        { bg: "#14382a", t: `${OS.state.openedApps.length} / 50`, s: "Столько приложений ты уже открыл!" },
+        { bg: "#14382a", t: `${OS.state.openedApps.length} / ${OS.appOrder.length}`, s: "Столько приложений ты уже открыл!" },
         { bg: "#4a1c28", t: `${E ? E.state.discovered.length : 0} / 1000`, s: "Уникальных команд cmd запущено!" },
-        { bg: "#172d4d", t: `${OS.state.usedFeatures.length} / 100`, s: "Новых функций ОС протестировано!" },
+        { bg: "#172d4d", t: `${OS.state.usedFeatures.length} / ${OS.featureOrder.length}`, s: "Функций ОС протестировано!" },
         { bg: "#4d3812", t: "УРОВЕНЬ " + (E ? E.getLevel() : 1), s: "В 2027 году будет ещё круче! 🚀" }
       ];
       let i = 0;
@@ -472,12 +472,12 @@
     }
   });
 
-  // 49. ЦЕНТР 100 НОВЫХ ФУНКЦИЙ!
+  // 49. ЦЕНТР 200 ФУНКЦИЙ ОС!
   reg({
-    id: "features", name: "100 Функций", icon: "features", category: "Система",
-    desc: "Интерактивный каталог всех 100 новых функций ОС — кликай и включай!", w: 720, h: 500,
+    id: "features", name: "200 Функций", icon: "features", category: "Система",
+    desc: "Интерактивный каталог всех 200 функций ОС — кликай и включай!", w: 720, h: 500,
     render(body) {
-      body.innerHTML = `<div class="app-toolbar"><input id="ftQ" class="px-input" placeholder="Поиск по 100 функциям..."/><select id="ftCat" class="px-select"><option value="all">Все категории (100)</option></select><span id="ftCnt" class="game-stat">0/100</span></div>
+      body.innerHTML = `<div class="app-toolbar"><input id="ftQ" class="px-input" placeholder="Поиск по 200 функциям..."/><select id="ftCat" class="px-select"><option value="all">Все категории (200)</option></select><span id="ftCnt" class="game-stat">0/200</span></div>
         <div class="feat-grid" id="ftGrid"></div>`;
       const cats = [...new Set(OS.featureOrder.map(id => OS.features.get(id).category))];
       const sel = body.querySelector("#ftCat");
