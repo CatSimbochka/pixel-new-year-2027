@@ -472,12 +472,12 @@
     }
   });
 
-  // 49. ЦЕНТР 200 ФУНКЦИЙ ОС!
+  // 49. ЦЕНТР 300 ФУНКЦИЙ ОС!
   reg({
-    id: "features", name: "200 Функций", icon: "features", category: "Система",
-    desc: "Интерактивный каталог всех 200 функций ОС — кликай и включай!", w: 720, h: 500,
+    id: "features", name: "300 Функций", icon: "features", category: "Система",
+    desc: "Интерактивный каталог всех 300 функций ОС — кликай и включай!", w: 720, h: 500,
     render(body) {
-      body.innerHTML = `<div class="app-toolbar"><input id="ftQ" class="px-input" placeholder="Поиск по 200 функциям..."/><select id="ftCat" class="px-select"><option value="all">Все категории (200)</option></select><span id="ftCnt" class="game-stat">0/200</span></div>
+      body.innerHTML = `<div class="app-toolbar"><input id="ftQ" class="px-input" placeholder="Поиск по 300 функциям..."/><select id="ftCat" class="px-select"><option value="all">Все категории (300)</option></select><span id="ftCnt" class="game-stat">0/300</span></div>
         <div class="feat-grid" id="ftGrid"></div>`;
       const cats = [...new Set(OS.featureOrder.map(id => OS.features.get(id).category))];
       const sel = body.querySelector("#ftCat");
