@@ -21,6 +21,7 @@
   const STORE_COL = "pixel_ny_world_col_v1";
   const STORE_HAT = "pixel_ny_world_hat_v1";
   const STORE_CHAT = "pixel_ny_world_chat_v1";
+  const STORE_ORANGES = "pixel_ny_world_mandarins_v1";
   const TOPIC = "pixel-ny-2027/pixel-world/v1";
 
   const WORLD_W = 1920, WORLD_H = 1280;
@@ -472,14 +473,109 @@
       const smoke = [];
       const embers = [];
       const sparks = [];
+      const snowballs = [];
+      let myOranges = 0;
+      try { myOranges = Math.max(0, Number(safeGet(STORE_ORANGES, "0")) || 0); } catch {}
+      let lastDirX = 1, lastDirY = 0;
+      let lastThrow = 0;
+      let activeDlgNpc = null;
+      let dlgNodeId = "start";
       let chatFeed = [];
       try { chatFeed = JSON.parse(safeGet(STORE_CHAT, "[]")) || []; } catch { chatFeed = []; }
 
+      // 12 pickable glowing mandarins on verified safe spots across the village!
+      const mandarinSpots = [
+        [890, 742], [1030, 742], [730, 1005], [852, 1005], [1068, 1005], [1192, 1005],
+        [430, 495], [330, 325], [1500, 415], [1470, 560], [1550, 860], [340, 725]
+      ];
+      const mandarins = mandarinSpots.map(([x, y], i) => {
+        const pt = findSafePoint(x, y);
+        return { id: i, x: pt.x, y: pt.y, active: true, respawnAt: 0 };
+      });
+
       const npcs = [
-        { x: 855,  y: 662, nick: "Дед Мороз",  col: "#d94350", hat: "santa", msg: "", msgUntil: 0, facing: 1 },
-        { x: 486,  y: 356, nick: "Эльф Тим",   col: "#28a863", hat: "elf",   msg: "", msgUntil: 0, facing: -1 },
-        { x: 1500, y: 365, nick: "Леди Снег",  col: "#72e8ff", hat: "crown", msg: "", msgUntil: 0, facing: 1 },
-        { x: 1560, y: 845, nick: "Кибер-2027", col: "#ea80fc", hat: "robot", msg: "", msgUntil: 0, facing: -1 }
+        { id: "santa",  x: 855,  y: 662, nick: "Дед Мороз",  col: "#d94350", hat: "santa", msg: "", msgUntil: 0, facing: 1 },
+        { id: "simbach",x: 1065, y: 662, nick: "Simbach",    col: "#ffd84a", hat: "crown", msg: "", msgUntil: 0, facing: -1 },
+        { id: "elf",    x: 486,  y: 356, nick: "Эльф Тим",   col: "#28a863", hat: "elf",   msg: "", msgUntil: 0, facing: -1 },
+        { id: "snow",   x: 1500, y: 365, nick: "Леди Снег",  col: "#72e8ff", hat: "wizard",msg: "", msgUntil: 0, facing: 1 },
+        { id: "cyber",  x: 1560, y: 845, nick: "Кибер-2027", col: "#ea80fc", hat: "robot", msg: "", msgUntil: 0, facing: -1 }
+      ];
+
+      // Branching RPG dialogues for ALL 5 NPCs (selectable questions & replies!)
+      const DIALOGUES = {
+        santa: {
+          start: {
+            text: "Хо-хо-хо! Привет, путник! Добро пожаловать на площадь 2027! О чём поговорим?",
+            opts: [
+              { label: "🎁 Как получить подарок?", next: "gift" },
+              { label: "🍊 Хочешь мандаринку?", action: "giveOrange", next: "thanks" },
+              { label: "❄ Можно кидаться снежками?", next: "snow" },
+              { label: "Пока!", next: "close" }
+            ]
+          },
+          gift: { text: "Собирай 🍊 мандаринки по всей деревне и общайся с Simbach и друзьями! Главный подарок — уютный 2027 год!", opts: [{ label: "Круто, спасибо!", next: "start" }, { label: "До встречи!", next: "close" }] },
+          thanks: { text: "Ого, настоящий спелый мандарин! Спасибо огромное! Держи праздничное благословение и +15 XP! ✨", opts: [{ label: "Всегда пожалуйста!", next: "close" }] },
+          snow: { text: "Конечно! Жми Пробел или кнопку ❄ — но только не в мою бороду! Хо-хо-хо!", opts: [{ label: "Не обещаю 😄", next: "close" }, { label: "Назад", next: "start" }] }
+        },
+        simbach: {
+          start: {
+            text: "Йо! Я Simbach — создатель этой Pixel Village OS 2027! Как тебе наш мир?",
+            opts: [
+              { label: "🔥 Мир супер! Что ещё есть?", next: "about" },
+              { label: "🍊 Держи мандарин за старания!", action: "giveOrange", next: "thanks" },
+              { label: "🎮 Чем тут заняться?", next: "todo" },
+              { label: "Увидимся!", next: "close" }
+            ]
+          },
+          about: { text: "В ОС уже 104 приложения, 300 функций, 1000 команд в cmd.exe, Вселенная 1M, QA 2M и даже видео-генератор!", opts: [{ label: "Мощно! Что посоветуешь?", next: "todo" }, { label: "Окей, пойду смотреть!", next: "close" }] },
+          todo: { text: "Собери все 12 мандаринок, сгоняй на каток у замка (там ×1.35 скорость!), покидайся снежками (Пробел) и поболтай со всеми NPC!", opts: [{ label: "Принял, погнал!", next: "close" }, { label: "Назад", next: "start" }] },
+          thanks: { text: "Опа, лучший! Забираю мандаринку 🍊 и кидаю респект +15 XP! В 2027 году сделаем ещё круче! 🚀", opts: [{ label: "За 2027! 🥂", next: "close" }] }
+        },
+        elf: {
+          start: {
+            text: "Привет! Я Эльф Тим, слежу за дымоходами и домиками Северного городка!",
+            opts: [
+              { label: "🏘 Кто живёт в домиках?", next: "houses" },
+              { label: "🍊 Угостить мандарином", action: "giveOrange", next: "thanks" },
+              { label: "Пока, Тим!", next: "close" }
+            ]
+          },
+          houses: { text: "Здесь мастера гирлянд, пекари имбирных пряников и дежурные по снегопаду. Заметил, как красиво дымят трубы?", opts: [{ label: "Да, очень уютно!", next: "close" }, { label: "Назад", next: "start" }] },
+          thanks: { text: "Ммм, пахнет Новым годом! Спасибо, держи +15 XP! ✨", opts: [{ label: "Пока!", next: "close" }] }
+        },
+        snow: {
+          start: {
+            text: "Здравствуй у Ледяного замка! На нашем катке лёд зеркальный.",
+            opts: [
+              { label: "⛸ Как попасть на каток?", next: "rink" },
+              { label: "🎆 Откуда салюты?", next: "fw" },
+              { label: "🍊 Подарить мандарин", action: "giveOrange", next: "thanks" },
+              { label: "До встречи!", next: "close" }
+            ]
+          },
+          rink: { text: "Просто спустись чуть южнее замка — на льду скорость вырастает на ×1.35! Можно красиво проскользить!", opts: [{ label: "Побежал кататься!", next: "close" }, { label: "Назад", next: "start" }] },
+          fw: { text: "Салюты запускаются каждые пару секунд над шпилями замка — в честь наступающего 2027 года!", opts: [{ label: "Очень красиво!", next: "close" }] },
+          thanks: { text: "Как тепло на душе даже среди льда! Благодарю, +15 XP! ❄", opts: [{ label: "С праздником!", next: "close" }] }
+        },
+        cyber: {
+          start: {
+            text: "СИСТЕМА 2027 ОНЛАЙН! Я Кибер-2027 из квартала фонариков. Что спросишь?",
+            opts: [
+              { label: "🌐 Как работает онлайн?", next: "net" },
+              { label: "🍊 Передать мандарин.exe", action: "giveOrange", next: "thanks" },
+              { label: "Завершить сеанс", next: "close" }
+            ]
+          },
+          net: { text: "Мы работаем по WebSocket MQTT с 3 резервными серверами (EMQX, HiveMQ, Mosquitto) — твои шаги, снежки и чат видят все онлайн!", opts: [{ label: "Технологично!", next: "close" }, { label: "Назад", next: "start" }] },
+          thanks: { text: "ПРИНЯТО: мандарин.exe! Энергия +100%, бонус +15 XP начислен! 🚀", opts: [{ label: "Удачи!", next: "close" }] }
+        }
+      };
+
+      const HIT_REACTIONS = [
+        "Ой, холодно! ❄",
+        "Хэй, снежками? 😄",
+        "Меткий бросок!",
+        "Бррр, за шиворот попало!"
       ];
       const NPC_PHRASES = [
         "100% чистый код пиксель-арт — каждый пиксель на месте! ✨",
@@ -507,6 +603,9 @@
 
           <div class="mixer-row pw-bar pw-districts" style="padding:3px 8px;background:#111830;border-bottom:2px solid var(--shadow-px);align-items:center">
             ${DISTRICTS.map(d => `<button type="button" class="px-btn-sm pw-tp" data-x="${d.x}" data-y="${d.y}">${d.label}</button>`).join("")}
+            <button type="button" class="px-btn-sm" id="pwOrangeCnt" title="Собранные мандарины" style="background:#3d2410;color:#ffb84d;font-weight:700">🍊 ${myOranges}</button>
+            <button type="button" class="px-btn-sm" id="pwSnowBtn" title="Бросить снежок (клавиша Пробел)" style="background:#1c3d5e;color:#fff;font-weight:700">❄ Снежок</button>
+            <button type="button" class="px-btn-sm" id="pwTalkBtn" title="Поговорить с ближайшим NPC (клавиша E)" style="background:#2b6b52;color:#fff;font-weight:700">💬</button>
             <button type="button" class="px-btn-sm" id="pwTurboBtn" title="Бег 2× (или Shift)">⚡ 2×</button>
             <button type="button" class="px-btn-sm" id="pwMapBtn" style="background:var(--accent);color:#0d1328;font-weight:700" title="Карта 1:1 (клавиша M)">🗺 Карта</button>
             <button type="button" class="px-btn-sm" id="pwFsBtn" style="background:#314b80;color:#fff;font-weight:700" title="Полный экран игры (клавиша F)">⛶ Экран</button>
@@ -516,6 +615,15 @@
           <div class="pw-stage" style="position:relative;flex:1;background:#0a1024;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:200px">
             <canvas id="pwCanvas" width="${VIEW_W}" height="${VIEW_H}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer;touch-action:none"></canvas>
             <canvas id="pwMini" class="pw-mini" width="150" height="100" title="Карта 1:1 — кликни, чтобы открыть!" style="position:absolute;right:8px;top:8px;border:2px solid var(--accent);background:#182a45;cursor:pointer;image-rendering:pixelated;box-shadow:3px 3px 0 #070a17"></canvas>
+
+            <div id="pwDlg" class="hidden" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(520px,94%);background:rgba(14,20,42,0.96);border:3px solid var(--accent);box-shadow:5px 5px 0 #070a17;padding:10px;z-index:25">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+                <b id="pwDlgName" style="color:var(--accent);font-size:13px"></b>
+                <button type="button" class="px-btn-sm" id="pwDlgClose">✕</button>
+              </div>
+              <div id="pwDlgText" style="font-size:13px;line-height:1.4;color:#f2f6ff;margin-bottom:8px"></div>
+              <div id="pwDlgOpts" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+            </div>
 
             <div id="pwMapOverlay" class="hidden" style="position:absolute;inset:0;background:rgba(6,10,24,0.94);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px">
               <div style="display:flex;align-items:center;gap:8px;width:100%;max-width:600px;margin-bottom:6px">
@@ -562,6 +670,92 @@
       const hexInp = body.querySelector("#pwHex");
       const turboBtn = body.querySelector("#pwTurboBtn");
       const fsBtn = body.querySelector("#pwFsBtn");
+      const orangeCntEl = body.querySelector("#pwOrangeCnt");
+      const dlgEl = body.querySelector("#pwDlg");
+      const dlgNameEl = body.querySelector("#pwDlgName");
+      const dlgTextEl = body.querySelector("#pwDlgText");
+      const dlgOptsEl = body.querySelector("#pwDlgOpts");
+
+      function updateOrangeUI() {
+        if (orangeCntEl) orangeCntEl.textContent = `🍊 ${myOranges}`;
+      }
+      function burst(x, y, col, count = 10) {
+        for (let i = 0; i < count; i++) {
+          const a = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+          const sp = 0.8 + Math.random() * 1.8;
+          sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, col, life: 1 });
+        }
+      }
+      function throwSnowball(dirX = lastDirX, dirY = lastDirY) {
+        const now = Date.now();
+        if (now - lastThrow < 260) return;
+        lastThrow = now;
+        const len = Math.hypot(dirX, dirY) || 1;
+        const vx = (dirX / len) * 6.8, vy = (dirY / len) * 6.8;
+        const sbObj = { x: myX, y: myY - 14, vx, vy, life: 1.4, owner: myId };
+        snowballs.push(sbObj);
+        publish({ t: "snowball", id: myId, x: Math.round(sbObj.x), y: Math.round(sbObj.y), vx: +vx.toFixed(2), vy: +vy.toFixed(2) });
+        if (A && A.sfx && A.sfx.tick) A.sfx.tick();
+      }
+
+      function closeDialogue() {
+        activeDlgNpc = null;
+        if (dlgEl) dlgEl.classList.add("hidden");
+      }
+      function renderDialogue() {
+        if (!activeDlgNpc || !dlgEl) return;
+        const tree = DIALOGUES[activeDlgNpc.id];
+        if (!tree || !tree[dlgNodeId]) { closeDialogue(); return; }
+        const node = tree[dlgNodeId];
+        dlgNameEl.textContent = `${activeDlgNpc.nick}`;
+        dlgTextEl.textContent = node.text;
+        dlgOptsEl.innerHTML = "";
+        node.opts.forEach(opt => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "px-btn-sm";
+          b.style.cssText = "padding:6px 10px;font-size:12px;background:#243563;color:#fff;border:2px solid var(--line-soft)";
+          b.textContent = opt.label;
+          b.onclick = () => {
+            if (opt.action === "giveOrange") {
+              if (myOranges <= 0) {
+                dlgTextEl.textContent = "У тебя пока нет 🍊 мандаринов — собери их на площади или на Ярмарке!";
+                return;
+              }
+              myOranges--; safeSet(STORE_ORANGES, String(myOranges)); updateOrangeUI();
+              if (window.NYEngine && window.NYEngine.grantXP) window.NYEngine.grantXP(15);
+              if (A && A.sfx && A.sfx.coin) A.sfx.coin();
+              activeDlgNpc.msg = "Спасибо за 🍊! ✨"; activeDlgNpc.msgUntil = Date.now() + 4500;
+              burst(activeDlgNpc.x, activeDlgNpc.y - 24, "#ffb84d", 12);
+            }
+            if (opt.next === "close") closeDialogue();
+            else { dlgNodeId = opt.next || "start"; renderDialogue(); }
+          };
+          dlgOptsEl.appendChild(b);
+        });
+        dlgEl.classList.remove("hidden");
+      }
+      function openDialogue(npc) {
+        if (!npc) return;
+        activeDlgNpc = npc;
+        dlgNodeId = "start";
+        renderDialogue();
+        if (A && A.sfx && A.sfx.ok) A.sfx.ok();
+      }
+      function nearestNpc(maxDist = 92) {
+        let best = null, bd = maxDist;
+        for (const n of npcs) {
+          const d = Math.hypot(n.x - myX, n.y - myY);
+          if (d < bd) { bd = d; best = n; }
+        }
+        return best;
+      }
+      body.querySelector("#pwDlgClose").onclick = closeDialogue;
+      body.querySelector("#pwSnowBtn").onclick = () => throwSnowball();
+      body.querySelector("#pwTalkBtn").onclick = () => {
+        const n = nearestNpc(140) || npcs.find(x => x.id === "simbach");
+        if (n) openDialogue(n);
+      };
 
       // Fullscreen toggle (native Fullscreen API + fixed-position fallback!)
       function toggleFullscreen() {
@@ -637,6 +831,10 @@
         if (!data || !data.id || data.id === myId) return;
         const now = Date.now();
         if (data.t === "bye") { peers.delete(data.id); updateStatus(); return; }
+        if (data.t === "snowball" && typeof data.x === "number") {
+          snowballs.push({ x: data.x, y: data.y, vx: data.vx || 0, vy: data.vy || 0, life: 1.4, owner: data.id });
+          return;
+        }
         // Instant discovery reply when a new player joins!
         if (data.t === "hello") sendState();
         let p = peers.get(data.id);
@@ -744,6 +942,13 @@
         const k = e.key.toLowerCase();
         if (k === "m") { toggleMap(); return; }
         if (k === "f") { toggleFullscreen(); return; }
+        if (k === " ") { e.preventDefault(); throwSnowball(); return; }
+        if (k === "e") {
+          if (activeDlgNpc) closeDialogue();
+          else { const n = nearestNpc(110); if (n) openDialogue(n); }
+          return;
+        }
+        if (k === "escape" && activeDlgNpc) { closeDialogue(); return; }
         if (k === "escape" && isFS) { toggleFullscreen(); return; }
         if (["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","shift"].includes(k)) {
           keys.add(k); if (k !== "shift") { targetX = null; targetY = null; }
@@ -760,8 +965,15 @@
       };
       cv.addEventListener("click", (e) => {
         const r = cv.getBoundingClientRect();
-        targetX = camX + ((e.clientX - r.left) / r.width) * VIEW_W;
-        targetY = camY + ((e.clientY - r.top) / r.height) * VIEW_H;
+        const wx = camX + ((e.clientX - r.left) / r.width) * VIEW_W;
+        const wy = camY + ((e.clientY - r.top) / r.height) * VIEW_H;
+        // Click directly on an NPC to talk!
+        const clickedNpc = npcs.find(n => Math.hypot(n.x - wx, (n.y - 18) - wy) < 28);
+        if (clickedNpc) {
+          openDialogue(clickedNpc);
+          return;
+        }
+        targetX = wx; targetY = wy;
       });
       body.querySelectorAll(".pw-tp").forEach(btn => { btn.onclick = () => teleportSafe(Number(btn.dataset.x), Number(btn.dataset.y)); });
       body.querySelectorAll("#pwPad button[data-d]").forEach(btn => {
@@ -1198,12 +1410,14 @@
           if (dx || dy) {
             const len = Math.hypot(dx, dy);
             stepX = (dx / len) * spd; stepY = (dy / len) * spd;
+            lastDirX = dx / len; lastDirY = dy / len;
             if (dx !== 0) myFacing = dx > 0 ? 1 : -1;
           } else if (targetX !== null && targetY !== null) {
             const tx = targetX - myX, ty = targetY - myY;
             const dist = Math.hypot(tx, ty);
             if (dist > 5) {
               stepX = (tx / dist) * spd; stepY = (ty / dist) * spd;
+              lastDirX = tx / dist; lastDirY = ty / dist;
               if (Math.abs(tx) > 1) myFacing = tx > 0 ? 1 : -1;
             } else { targetX = null; targetY = null; }
           }
@@ -1279,12 +1493,78 @@
           ctx.fillStyle = INK; ctx.fillRect(lx - 6, ly - 46, 12, 2);
         });
 
+        const nowMsAll = Date.now();
+        // Auto-collect glowing mandarins when walking close!
+        mandarins.forEach(m => {
+          if (!m.active && nowMsAll >= m.respawnAt) m.active = true;
+          if (m.active && Math.hypot(m.x - myX, m.y - myY) < 28) {
+            m.active = false; m.respawnAt = nowMsAll + 18000;
+            myOranges++; safeSet(STORE_ORANGES, String(myOranges)); updateOrangeUI();
+            if (window.NYEngine && window.NYEngine.state) { window.NYEngine.state.coins += 1; window.NYEngine.saveState(); }
+            if (A && A.sfx && A.sfx.coin) A.sfx.coin();
+            burst(m.x, m.y - 4, "#ff9933", 10);
+            OS.toast("🍊 +1 мандарин!", `Всего в кармане: ${myOranges}`, "ok");
+          }
+        });
+
+        // Step flying snowballs (local + online peers!)
+        for (let i = snowballs.length - 1; i >= 0; i--) {
+          const b = snowballs[i];
+          b.x += b.vx; b.y += b.vy; b.life -= 0.025;
+          let hit = false;
+          if (hitsAny(b.x, b.y + 10)) hit = true;
+          if (!hit) {
+            for (const n of npcs) {
+              if (Math.hypot(n.x - b.x, (n.y - 18) - b.y) < 18) {
+                hit = true;
+                n.msg = HIT_REACTIONS[Math.floor(Math.random() * HIT_REACTIONS.length)];
+                n.msgUntil = Date.now() + 3000;
+                break;
+              }
+            }
+          }
+          if (hit || b.life <= 0) {
+            burst(b.x, b.y, "#ffffff", 8);
+            snowballs.splice(i, 1);
+          }
+        }
+
         const chars = [
           ...npcs,
           ...Array.from(peers.values()),
           { id: myId, nick: myNick, col: myCol, hat: myHat, x: myX, y: myY, facing: myFacing, moving, msg: myMsg, msgUntil: myMsgUntil, emote: myEmote, emoteUntil: myEmoteUntil, isMe: true }
         ];
+        // Draw pickable glowing mandarins on the ground
+        mandarins.forEach(m => {
+          if (!m.active) return;
+          const bob = Math.sin(t * 4 + m.id) * 2;
+          glow(m.x, m.y - 4 + bob, 16, "#ff9c38", 0.3);
+          ctx.fillStyle = "rgba(16,22,43,0.3)"; ctx.fillRect(m.x - 5, m.y, 10, 3);
+          ctx.fillStyle = INK; ctx.fillRect(m.x - 6, m.y - 10 + bob, 12, 11);
+          ctx.fillStyle = "#ff8c24"; ctx.fillRect(m.x - 5, m.y - 9 + bob, 10, 9);
+          ctx.fillStyle = "#ffd180"; ctx.fillRect(m.x - 3, m.y - 8 + bob, 3, 3);
+          ctx.fillStyle = "#4ef28f"; ctx.fillRect(m.x - 1, m.y - 12 + bob, 3, 3);
+        });
+
         drawWorldObjects(t, chars);
+
+        // Prompt [E] above nearest NPC!
+        const closeNpc = nearestNpc(90);
+        if (closeNpc && !activeDlgNpc) {
+          ctx.font = "bold 10px 'Segoe UI', Arial, sans-serif"; ctx.textAlign = "center";
+          const lbl = `[E] ${closeNpc.nick}`;
+          const tw = ctx.measureText(lbl).width + 10;
+          ctx.fillStyle = "rgba(242,196,100,0.95)"; ctx.fillRect(Math.round(closeNpc.x - tw / 2), closeNpc.y - 80, tw, 14);
+          ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.strokeRect(Math.round(closeNpc.x - tw / 2), closeNpc.y - 80, tw, 14);
+          ctx.fillStyle = "#0d1328"; ctx.fillText(lbl, closeNpc.x, closeNpc.y - 70);
+        }
+
+        // Draw flying pixel snowballs
+        snowballs.forEach(b => {
+          ctx.fillStyle = INK; ctx.fillRect(Math.round(b.x - 5), Math.round(b.y - 5), 10, 10);
+          ctx.fillStyle = "#f2f8ff"; ctx.fillRect(Math.round(b.x - 4), Math.round(b.y - 4), 8, 8);
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(Math.round(b.x - 3), Math.round(b.y - 3), 3, 3);
+        });
 
         for (let i = smoke.length - 1; i >= 0; i--) {
           const s = smoke[i]; s.y += s.vy; s.x += Math.sin(t + i) * 0.14; s.s += 0.08; s.life -= 0.015;
