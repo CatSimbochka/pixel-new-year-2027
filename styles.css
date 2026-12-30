@@ -13,8 +13,8 @@
   --accent-red: #d94350;  /* cozy berry crimson */
   --accent-mint: #5bf299; /* soft mint */
   --accent-ice: #72e8ff;  /* frost cyan */
-  --txt: #eef4ff;
-  --txt-dim: #9db0d4;
+  --txt: #f2f6ff;
+  --txt-dim: #b8c9ea;
   --shadow-px: #070a17;
 
   /* VGA 16 colors for embedded cmd.exe */
@@ -24,11 +24,11 @@
   --cc: #ff5e6c; --cd: #ea80fc; --ce: #ffd84a; --cf: #ffffff;
   --console-bg: var(--c0);
   --console-fg: var(--c7);
-  --console-size: 15px;
-  --console-line: 1.28;
+  --console-size: 16px;
+  --console-line: 1.42;
 
-  --font-px: "Press Start 2P", "Pixelify Sans", monospace;
-  --font-ui: "Pixelify Sans", "Segoe UI", "Consolas", sans-serif;
+  --font-px: "Press Start 2P", "Segoe UI", monospace;
+  --font-ui: "Segoe UI", "Inter", "Roboto", "Arial", sans-serif;
   --font-mono: "Cascadia Mono", "Consolas", "Courier New", monospace;
 }
 
@@ -40,7 +40,7 @@ body[data-theme="ice"]   { --bg-panel: #0f1e36; --bg-elev: #1a3357; --line-soft:
 html, body {
   margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
   background: #0c1024; color: var(--txt); font-family: var(--font-ui);
-  -webkit-font-smoothing: none;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* ============ Desktop & Live 480x270 Pixel Village Wallpaper ============ */
