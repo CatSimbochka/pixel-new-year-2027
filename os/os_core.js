@@ -180,6 +180,7 @@
     win.setAttribute("aria-label", app.name);
 
     const vw = window.innerWidth, vh = window.innerHeight - 48;
+    const isMobile = vw <= 720;
     const defW = Math.min(app.w || 680, vw - 30);
     const defH = Math.min(app.h || 460, vh - 30);
     cascadeOffset = (cascadeOffset + 26) % 156;
@@ -220,10 +221,10 @@
     win.appendChild(resizer);
     winLayer.appendChild(win);
 
-    const record = { el: win, body, app, minimized: false, maximized: !!app.startMax, shaded: false, savedRect: { left, top, width: defW, height: defH }, onClose: null };
+    const record = { el: win, body, app, minimized: false, maximized: !!app.startMax || isMobile, shaded: false, savedRect: { left, top, width: defW, height: defH }, onClose: null };
     openWindows.set(id, record);
 
-    if (app.startMax) {
+    if (record.maximized) {
       win.classList.add("maximized");
     }
 

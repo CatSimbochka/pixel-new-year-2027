@@ -465,4 +465,198 @@ body.taskbar-top .start-menu { top: 52px; bottom: auto; }
 .os-screensaver canvas { display: block; width: 100%; height: 100%; }
 .ss-hint { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,0.55); font-size: 13px; pointer-events: none; }
 
+/* ============ Mobile / Phone Responsive Layout ============ */
+@media (max-width: 720px) {
+  html, body {
+    height: 100dvh;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .os-garland { height: 10px; }
+  .os-bulb { width: 5px; height: 6px; }
+
+  .desk-topbar {
+    top: 10px; left: 8px; right: 8px;
+    flex-direction: column; align-items: stretch; gap: 6px;
+  }
+  .desk-brand {
+    align-self: flex-start;
+    font-size: 9px; padding: 5px 8px;
+  }
+  .desk-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+    gap: 6px;
+  }
+  .desk-filters::-webkit-scrollbar { display: none; }
+  .desk-filter-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    font-size: 13px;
+    padding: 7px 12px;
+  }
+
+  .desktop-grid {
+    top: 86px;
+    left: 6px;
+    right: 6px;
+    bottom: calc(56px + env(safe-area-inset-bottom));
+    padding: 6px 6px 18px;
+    gap: 6px;
+  }
+  .desktop-grid.size-sm,
+  .desktop-grid.size-md,
+  .desktop-grid.size-lg {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .os-desk-icon {
+    padding: 8px 3px;
+    gap: 5px;
+    font-size: 11px;
+    min-height: 76px;
+    justify-content: flex-start;
+  }
+  .os-desk-label {
+    font-size: 11px;
+    line-height: 1.15;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .widget-dock { display: none !important; }
+  .os-sticky { max-width: min(240px, 86vw); }
+
+  /* Full-screen touch windows on phones */
+  .os-window,
+  .os-window.maximized {
+    left: 0 !important;
+    top: 0 !important;
+    width: 100vw !important;
+    height: calc(100dvh - 54px - env(safe-area-inset-bottom)) !important;
+    border-width: 0;
+    border-bottom: 2px solid var(--accent);
+    box-shadow: none;
+  }
+  body.taskbar-top .os-window,
+  body.taskbar-top .os-window.maximized {
+    top: calc(54px + env(safe-area-inset-top)) !important;
+    height: calc(100dvh - 54px - env(safe-area-inset-top)) !important;
+  }
+  .os-win-title {
+    height: 44px; min-height: 44px;
+    padding: 0 6px 0 10px;
+    cursor: default;
+  }
+  .os-win-name { font-size: 9px; }
+  .os-win-btns { gap: 5px; }
+  .ow-btn { width: 34px; height: 32px; font-size: 15px; }
+  .ow-btn[data-act="shade"],
+  .ow-btn[data-act="max"],
+  .os-win-resizer { display: none; }
+
+  /* Touch-friendly controls inside apps (16px prevents iOS zoom) */
+  .px-btn { min-height: 38px; padding: 8px 12px; font-size: 14px; }
+  .px-input, .px-select, .px-textarea { font-size: 16px; min-height: 38px; }
+  .app-toolbar { padding: 8px; gap: 6px; }
+  .app-pad { padding: 10px; }
+  .feat-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); padding: 8px; gap: 6px; }
+  .feat-card { padding: 10px 8px; }
+
+  .explorer-split { grid-template-columns: 1fr; grid-template-rows: 170px 1fr; }
+  .ex-list { border-right: none; border-bottom: 2px solid var(--line-soft); }
+  .advent-grid { grid-template-columns: repeat(4, 1fr); }
+  .xo-grid { grid-template-columns: repeat(3, minmax(72px, 1fr)); max-width: 280px; width: 100%; }
+  .xo-cell { height: 78px; }
+  .simon-grid { grid-template-columns: repeat(2, minmax(100px, 1fr)); max-width: 260px; width: 100%; }
+  .simon-pad { height: 100px; }
+  .bingo-grid { grid-template-columns: repeat(2, 1fr); }
+  .tarot-row { flex-wrap: wrap; justify-content: center; }
+  .tarot-card { width: 96px; height: 138px; font-size: 13px; }
+  .slot-reels { padding: 10px 14px; font-size: 38px; gap: 10px; }
+  .big-mandarin { font-size: 72px; }
+  .drum-lbl { width: 46px; font-size: 7px; }
+  .drum-pad { height: 32px; }
+  .piano-keys { padding: 8px; overflow-x: auto; }
+  .piano-key { min-width: 30px; }
+
+  /* Mobile Taskbar */
+  .os-taskbar {
+    height: calc(54px + env(safe-area-inset-bottom));
+    padding: 0 6px env(safe-area-inset-bottom);
+    gap: 4px;
+  }
+  body.taskbar-top .os-taskbar {
+    height: calc(54px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 6px 0;
+  }
+  body.taskbar-top .desk-topbar { top: calc(64px + env(safe-area-inset-top)); }
+  body.taskbar-top .desktop-grid { top: calc(140px + env(safe-area-inset-top)); bottom: 8px; }
+
+  .tb-start { height: 38px; padding: 0 10px; font-size: 8px; }
+  .tb-search { height: 38px; padding: 0 9px; font-size: 13px; }
+  .tb-app { height: 36px; padding: 0 8px; font-size: 12px; }
+  .tb-apps { scrollbar-width: none; }
+  .tb-apps::-webkit-scrollbar { display: none; }
+  .tb-tray { height: 38px; min-width: 36px; font-size: 15px; }
+  .tb-clock { padding: 4px 6px; font-size: 7px; line-height: 1.45; }
+  #tbDate { display: none; }
+
+  /* Start menu & Spotlight sheets */
+  .start-menu {
+    left: 4px; right: 4px; width: auto;
+    bottom: calc(58px + env(safe-area-inset-bottom));
+    max-height: 76dvh;
+  }
+  body.taskbar-top .start-menu { top: calc(58px + env(safe-area-inset-top)); bottom: auto; }
+  .sm-search-wrap input { font-size: 16px; padding: 9px 10px; }
+  .sm-cat { padding: 6px 9px; font-size: 12px; }
+  .sm-item { padding: 9px 8px; }
+
+  .spotlight { padding-top: 4dvh; }
+  .spot-box { width: 96vw; max-height: 82dvh; }
+  #spotInput { font-size: 16px; padding: 12px; }
+  .spot-row {
+    grid-template-columns: auto 1fr;
+    grid-template-areas: "kind title" "desc desc";
+    gap: 4px 8px;
+    padding: 10px;
+  }
+  .spot-kind { grid-area: kind; }
+  .spot-title { grid-area: title; }
+  .spot-desc { grid-area: desc; white-space: normal; }
+
+  /* Console readability on phone */
+  .console-viewport { font-size: 13px; padding: 8px 8px 28px; }
+  .line.ascii { font-size: 9px; overflow-x: auto; }
+  .pixel-banner { font-size: 10px; }
+  .f7-popup { width: 94%; max-height: 75%; }
+  .bsod-inner { padding: 16px; }
+  .bsod-face { font-size: 32px; }
+  .bsod-main { font-size: 11px; }
+
+  .toast-stack {
+    left: 10px; right: 10px;
+    bottom: calc(62px + env(safe-area-inset-bottom));
+    align-items: stretch;
+  }
+  .os-toast { min-width: 0; max-width: none; }
+  .os-switcher { max-width: 92vw; }
+}
+
+@media (max-width: 420px) {
+  .desktop-grid.size-sm,
+  .desktop-grid.size-md,
+  .desktop-grid.size-lg {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tb-search { font-size: 12px; padding: 0 7px; }
+  .tb-clock { display: none; }
+}
+
 .hidden { display: none !important; }
